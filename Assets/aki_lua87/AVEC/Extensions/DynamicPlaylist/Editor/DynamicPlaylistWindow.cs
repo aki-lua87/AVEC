@@ -96,7 +96,7 @@ namespace aki_lua87.AVEC.Extensions.DynamicPlaylist.Editor
                     EditorGUILayout.LabelField(AssetDatabase.GetAssetPath(target), EditorStyles.wordWrappedMiniLabel);
                 }
                 EditorGUI.BeginChangeCheck();
-                sourceKind = EditorGUILayout.Popup("取り込み元", sourceKind, new[] { "YouTubeチャンネル", "YouTubeプレイリスト" });
+                sourceKind = EditorGUILayout.Popup("取り込み元", sourceKind, new[] { "YouTubeチャンネル", "YouTube再生リスト" });
                 input = EditorGUILayout.TextField(sourceKind == 0 ? "チャンネルID / @ハンドル / URL" : "ID / URL", input);
                 dynamicUrls = EditorGUILayout.Toggle(new GUIContent("動画一覧を自動更新", "ON: 外部サービスの一覧の更新に追従します。OFF: 取得した動画URLを固定して保存します。"), dynamicUrls);
                 if (!dynamicUrls) limitIndex = EditorGUILayout.Popup("取得件数", limitIndex, Enumerable.Range(1, 10).Select(n => (n * 50) + "件").ToArray());

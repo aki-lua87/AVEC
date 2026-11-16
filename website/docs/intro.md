@@ -16,7 +16,7 @@ AVEC（Aki's Video Enhancement Components）は、VRChatの動画プレイヤー
 | 前に見た動画を探す | [再生履歴](guides/queue-history-saved.md)（最大32件） |
 | 利用者が自分だけのプレイリストを作る | [保存リスト](guides/queue-history-saved.md)（ユーザー・ワールドごとに最大32件） |
 | 手元で操作する | [手持ちタブレット](guides/tablet.md)、[ジェスチャーリモコン・操作ガイド](guides/remote.md) |
-| 動画一覧を取り込む | [YouTubeチャンネル／プレイリストの取り込み](extensions/youtube-import.md)（任意拡張） |
+| 動画一覧を取り込む | [YouTubeチャンネル／再生リストの取り込み](extensions/youtube-import.md)（任意拡張） |
 | ワールドをアップロードし直さずに動画一覧を更新する | [YouTubeの動画一覧の動的更新](extensions/dynamic-playlist.md)（任意拡張） |
 
 音量とミュートは各ユーザーのローカル設定です。動画の再生操作には接続先プレイヤーの権限・ロックが適用されます。
