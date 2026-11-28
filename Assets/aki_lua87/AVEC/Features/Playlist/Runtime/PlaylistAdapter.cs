@@ -19,6 +19,7 @@ namespace aki_lua87.CommonVideoPlaylist
         [System.NonSerialized] public bool localPlaying;
         [System.NonSerialized] public float localProgress = -1f;
         [System.NonSerialized] public VRCUrl localUrl = VRCUrl.Empty;
+        [System.NonSerialized] public string localTitle = "";
         private bool localStateInitialized;
         private bool localMonitorScheduled;
         private bool localReady;
@@ -97,8 +98,10 @@ namespace aki_lua87.CommonVideoPlaylist
             VRCUrl url = available ? _CurrentUrl() : VRCUrl.Empty;
             string raw = VRCUrl.IsNullOrEmpty(url) ? "" : url.Get();
             string previous = VRCUrl.IsNullOrEmpty(localUrl) ? "" : localUrl.Get();
+            bool matchesPlaylist = available && MatchesCurrent();
+            string title = ResolveLocalTitle(raw, matchesPlaylist);
             bool playbackChanged = !localStateInitialized || available != localAvailable || playing != localPlaying || ready != localReady || raw != previous;
-            bool controlsChanged = playbackChanged || volume != localVolume || muted != localMuted || repeat != localRepeat;
+            bool controlsChanged = playbackChanged || title != localTitle || volume != localVolume || muted != localMuted || repeat != localRepeat;
             bool remotesChanged = !localStateInitialized;
             for (int i = 0; i < localRemotes.Length; i++)
             {
@@ -112,7 +115,8 @@ namespace aki_lua87.CommonVideoPlaylist
             bool progressChanged = playbackChanged || progress != localProgress;
             localAvailable = available; localVolume = volume; localMuted = muted;
             localPlaying = playing; localReady = ready; localRepeat = repeat;
-            localUrl = url; localProgress = progress; localStateInitialized = true;
+            localUrl = url; localTitle = title; localProgress = progress; localStateInitialized = true;
+            ApplyNativeTitle(matchesPlaylist ? queuePlayingTitle : "");
             for (int i = 0; i < views.Length; i++)
             {
                 var view = views[i];
@@ -121,6 +125,17 @@ namespace aki_lua87.CommonVideoPlaylist
                 else if (remotesChanged) view._RefreshRemoteToggle();
                 if (progressChanged) view._RefreshProgress();
             }
+        }
+        // Native UI bridges use the synchronized current entry, including when metadata arrives after Start.
+        protected virtual void ApplyNativeTitle(string title) { }
+        private string ResolveLocalTitle(string url, bool matchesPlaylist)
+        {
+            if (string.IsNullOrEmpty(url)) return "";
+            if (matchesPlaylist && !string.IsNullOrEmpty(queuePlayingTitle)) return queuePlayingTitle;
+            for (int i = 0; i < historyUrls.Length; i++)
+                if (!VRCUrl.IsNullOrEmpty(historyUrls[i]) && historyUrls[i].Get() == url && !string.IsNullOrEmpty(historyTitles[i]))
+                    return historyTitles[i];
+            return url;
         }
         [UdonSynced] private int syncedView = -1;
         [UdonSynced] private int syncedVideo = -1;
@@ -758,7 +773,6 @@ namespace aki_lua87.CommonVideoPlaylist
                 if (_NativeReady())
                 {
                     armed = true;
-                    // ProTV parses URL loop / implicit replay after the initial request.
                     if (CanWrite()) _SetNativeMode(modeOverride == 2 ? 2 : queueOnly ? 0 : _IsRandomMode(ActiveView(), 0) ? 1 : 0);
                 }
             }

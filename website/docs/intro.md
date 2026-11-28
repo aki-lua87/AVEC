@@ -19,7 +19,7 @@ AVECは、VRChatの動画プレイヤーに**共通プレイリストUIとジェ
 
 ## 対応するプレイヤー
 
-iwaSync3、KineL V2・V3、VizVid、YamaPlayer、ProTV 3、および付属のAVEC-SimpleScreenに接続できます。
+iwaSync3、KineL V2・V3、VizVid、YamaPlayer、および付属のAVEC-SimpleScreenに接続できます。
 外部プレイヤー本体は別途導入してください。
 
 プレイヤーごとの更新手順は[対応環境と更新](reference/compatibility.md)にまとめています。

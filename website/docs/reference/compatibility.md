@@ -5,7 +5,7 @@ description: 対応するプレイヤーとAVECの更新方法。
 
 ## 対応するプレイヤー
 
-iwaSync3、KineL V2・V3、VizVid、YamaPlayer、ProTV 3、およびCore同梱のAVEC-SimpleScreenに対応します。外部プレイヤーを使う場合は、本体と対応するConnectorを導入してください。
+iwaSync3、KineL V2・V3、VizVid、YamaPlayer、およびCore同梱のAVEC-SimpleScreenに対応します。外部プレイヤーを使う場合は、本体と対応するConnectorを導入してください。
 
 ## 更新する
 

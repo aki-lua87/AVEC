@@ -110,7 +110,7 @@ namespace aki_lua87.CommonAssets.Editor
                         setup.GetComponentsInChildren<PlaylistButton>(true).Any(b => b.enqueue) || v.queueAddButtons.Length != 0)
                         throw new InvalidOperationException("旧キュー追加ボタンが残っています: " + path);
                     if (v.GetComponents<aki_lua87.AVEC.FeatureExtensionBehaviour>().Length != 0 || v.extensions.Length != 0)
-                        throw new InvalidOperationException("空の配布Prefabに不要な任意拡張が残っています: " + path);
+                        throw new InvalidOperationException("空の配布Prefabに不要な拡張が残っています: " + path);
                     if ((setup.enableQueue && (v.queueRows.Length != 32 || v.queueLabels.Length != 32)) ||
                         (setup.enableHistory && (v.historyRows.Length != 32 || v.historyLabels.Length != 32)) ||
                         (setup.enableUserList && (v.userRows.Length != 32 || v.userLabels.Length != 32)))

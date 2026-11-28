@@ -1,6 +1,6 @@
 # YTTL Titles Extension
 
-保存リストへURLを追加した時、再生せずにタイトルを取得する任意拡張です。
+保存リストへURLを追加した時、再生せずにタイトルを取得する拡張です。
 YTTL本体は同梱しません。現在の実装はVizVid同梱の`VVMW.ThirdParties.Yttl.YttlManager`用です。
 現行拡張はVizVid同梱版の型とAPIに依存します。
 

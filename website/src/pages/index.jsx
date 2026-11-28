@@ -17,7 +17,7 @@ export default function Home() {
                 <Link className="button button--primary button--lg" to="/docs/getting-started/installation">導入する →</Link>
                 <Link className="button button--secondary button--lg" to="/docs/intro">AVECについて</Link>
               </div>
-              <p className="avec-support">iwaSync3 / KineL V2・V3 / VizVid / YamaPlayer / ProTV 3<br />Core同梱のAVEC-SimpleScreenにも対応</p>
+              <p className="avec-support">iwaSync3 / KineL V2・V3 / VizVid / YamaPlayer<br />Core同梱のAVEC-SimpleScreenにも対応</p>
             </div>
             <figure className="avec-product-shot">
               <Link to="/docs/guides/playlists" aria-label="プレイリストの実画面と使い方を見る">

@@ -18,6 +18,12 @@ AVEC-SimpleScreenはCore同梱の独自プレイヤーです。AVProコンポー
 
 モニターの正面はローカル-Z側です。初期サイズは幅3.2m×高さ1.8mで、ルートの移動・回転・一様スケールで配置できます。
 
+### プレイリスト一体型を配置する
+
+モニター上で選曲したい場合は `Assets/aki_lua87/AVEC/Prefabs/AVEC-SimpleScreenWithPlaylist.prefab` を配置します。内蔵のPlaylistは同じPrefab内のSimpleScreenに接続済みです。Hierarchyの子オブジェクト **On-screen Playlist** を選択し、Playlist Setupからリストと動画を設定します。
+
+画面下部の **Playlist** を押すと、操作した人の画面右側にリストが開きます。開いている間はレイをリストへ移しても操作バーが表示され、**Close** または **Playlist** で閉じられます。動画の詳細画面から再生やキューへの追加ができます。下部バーのURL欄で確定すると、そのURLをすぐに再生します。
+
 ## モニターから操作する
 
 画面下1/3にレイを当てると操作UIを表示します。レイを外すとフェードアウトします。

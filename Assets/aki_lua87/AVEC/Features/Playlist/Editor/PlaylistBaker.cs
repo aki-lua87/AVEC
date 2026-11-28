@@ -286,6 +286,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             var button = row.GetComponent<Button>();
             button.onClick = new Button.ButtonClickedEvent();
             UnityEventTools.AddStringPersistentListener(button.onClick, UdonSharpEditorUtility.GetBackingUdonBehaviour(click).SendCustomEvent, "_Click");
+            if (!tab) PlaylistPressInput.Ensure(click);
             var image = row.GetComponent<Image>();
             image.color = setup.view.normalColor;
             return image;

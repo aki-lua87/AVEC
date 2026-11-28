@@ -14,15 +14,11 @@ RTab拡張はRTab・YamaPlayer・DynamicPlaylistを、YTTL拡張はVizVid同梱Y
 ## 接続先を選べない・再生できない
 
 - プレイヤー本体と対応Connectorが両方あるか確認します。
-- KineL V2／V3、ProTV 3の選択を確認します。
+- KineL を使う場合は、V2／V3 に対応する Connector を確認します。
 - シーン上のプレイリスト設定・リモコン設定に接続先が指定されているか確認します。
 - 接続先プレイヤーのロック・権限、URLの対応状況を確認します。
 
 SimpleScreenは追加Connector不要です。SimpleScreenPlayerを指定し、画面に出る状態・エラーも確認してください。
-
-## ProTVの音量が変わらない
-
-ProTVの **Sync Volume ControlをOFF** にします。ONの場合、AVECからの音量変更を拒否します。音量は各ユーザーのローカル調整として使用します。
 
 ## 別のUIの動画一覧も変わった
 

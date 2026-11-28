@@ -38,7 +38,6 @@ Coreにはプレイリスト、リモコン、両者の連携、AVEC-SimpleScree
 | KineL V3 | `AVEC-Connector-KineLV3` |
 | VizVid | `AVEC-Connector-VizVid` |
 | YamaPlayer | `AVEC-Connector-YamaPlayer` |
-| ProTV 3 | `AVEC-Connector-ProTV` |
 | AVEC-SimpleScreen | 追加不要（Coreに同梱） |
 
 各Connectorには、プレイリストとリモコンの両方の接続が含まれます。
@@ -60,6 +59,7 @@ Coreにはプレイリスト、リモコン、両者の連携、AVEC-SimpleScree
 | `AVEC-GestureRemote.prefab` | ジェスチャーリモコン |
 | `AVEC-GestureGuide.prefab` | 常設の操作ガイド |
 | `AVEC-SimpleScreen.prefab` | Core同梱の動画プレイヤー |
+| `AVEC-SimpleScreenWithPlaylist.prefab` | 画面上で選曲とキュー操作ができるプレイリスト一体型 |
 
 次は[プレイリストの作成](first-playlist.md)で接続先と動画を設定します。
 

@@ -9,7 +9,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
 {
     public static class PlaylistAppearance
     {
-        public const string ThemePath = PlaylistFactory.Root + "/Samples/Themes/DefaultTheme.asset";
+        public const string ThemePath = PlaylistFactory.Root + "/Samples/Themes/DarkMono.asset";
         public static PlaylistTheme DefaultTheme()
         {
             var theme = AssetDatabase.LoadAssetAtPath<PlaylistTheme>(ThemePath);
@@ -41,6 +41,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             foreach(var scroll in root.GetComponentsInChildren<ScrollRect>(true)) { scroll.verticalScrollbarVisibility=ScrollRect.ScrollbarVisibility.AutoHideAndExpandViewport;scroll.verticalScrollbarSpacing=4;PlaylistConnections.Save(scroll); }
             EnsureControls(setup);
             Position(root,"Playback mode",824,18,52,42);
+            PlaylistReleaseVersion.AlignWithBrand(setup.view);
             foreach (var text in root.GetComponentsInChildren<Text>(true))
             {
                 var font = AssetDatabase.LoadAssetAtPath<Font>(aki_lua87.AVEC.Editor.PackageLayout.Core + "/Fonts/ZenMaruGothic-Regular.ttf");
@@ -204,6 +205,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
         {
             var theme = setup.theme; if (theme == null) return;
             var view = setup.view;
+            if (view.modernPresentation) { PlaylistModernTheme.Apply(setup); return; }
             Color oldSelected = view.selectedColor;
             PlaylistUndo.RecordObject(setup.view,"Apply playlist theme");
             setup.view.normalColor=theme.button; setup.view.selectedColor=theme.selected; setup.view.accentColor=theme.accent;setup.view.iconColor=theme.text;
@@ -215,7 +217,9 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 bool selected = image.color == oldSelected && (System.Array.IndexOf(view.tabImages, image) >= 0 ||
                     System.Array.IndexOf(view.videoImages, image) >= 0 || image == view.queueTabImage || image == view.historyTabImage || image == view.userTabImage);
                 if (PlaylistThemeGraphics.IsViewport(image)) continue;
-                if(name=="Background")image.color=theme.background;
+                if(image==view.nowPlayingProgress)image.color=theme.accent;
+                else if(view.nowPlayingProgressTrack!=null&&image.gameObject==view.nowPlayingProgressTrack)image.color=new Color(theme.text.r,theme.text.g,theme.text.b,.04f);
+                else if(name=="Background")image.color=theme.background;
                 else if(name=="List picker")image.color=theme.selected;
                 else if(name=="Accent"||name=="Handle"||name=="Volume fill"||name=="Playback progress")image.color=theme.accent;
                 else if(name=="Divider"||name=="Track")image.color=theme.surface;
@@ -377,7 +381,8 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             PlaylistUndo.RecordObject(view, "Update connected player label");
             PlaylistUndo.RecordObject(view.connectionLabel, "Update connected player label");
             view.connectionName = destination;
-            view.connectionLabel.text = "接続先: " + (setup.player == null || view.adapter == null ? "未接続" : destination);
+            view.connectionLabel.gameObject.SetActive(false);
+            PlaylistConnections.Save(view.connectionLabel.gameObject);
             PlaylistConnections.Save(view.connectionLabel); PlaylistConnections.Save(view);
             UpdateHeaderPresentation(view);
         }

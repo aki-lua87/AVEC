@@ -12,12 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0a29602582e47794f9c5138278a1fae5, type: 3}
   m_Name: Orchid
   m_EditorClassIdentifier: 
-  background: {r: 0.035, g: 0.055, b: 0.085, a: 1}
-  surface: {r: 0.055, g: 0.08, b: 0.12, a: 1}
-  button: {r: 0.12, g: 0.16, b: 0.22, a: 1}
-  selected: {r: 0.3915, g: 0.21599999, b: 0.35099998, a: 1}
-  accent: {r: 0.87, g: 0.48, b: 0.78, a: 1}
-  text: {r: 0.92, g: 0.96, b: 1, a: 1}
-  mutedText: {r: 0.57, g: 0.66, b: 0.76, a: 1}
+  background: {r: 0.06666667, g: 0.06666667, b: 0.06666667, a: 1}
+  surface: {r: 0.14117648, g: 0.14117648, b: 0.14117648, a: 1}
+  button: {r: 0.2, g: 0.2, b: 0.2, a: 1}
+  selected: {r: 0.40392157, g: 0.30980393, b: 0.34117648, a: 1}
+  accent: {r: 0.9411765, g: 0.38431373, b: 0.57254905, a: 1}
+  text: {r: 0.93333334, g: 0.93333334, b: 0.93333334, a: 1}
+  mutedText: {r: 0.8, g: 0.8, b: 0.8, a: 1}
   buttonHighlightTint: {r: 0.85, g: 0.95, b: 1, a: 1}
   buttonPressedTint: {r: 0.65, g: 0.75, b: 0.8, a: 1}

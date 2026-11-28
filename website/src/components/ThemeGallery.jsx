@@ -3,15 +3,15 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 
 const themes = [
   ['DarkMono', '黒系背景と白文字。Prefabのデフォルト配色'],
-  ['DefaultTheme', '濃いグレーとシアン'],
-  ['Mint', '濃紺とミント色。設定画像で使用しているテーマ'],
+  ['BlackCyan', 'VizVidの待機画面に合わせたグレー、白文字、シアンの差し色'],
+  ['Mint', 'iwaSyncのチャコールグレーとシアンの文字'],
   ['Amber', '濃紺とオレンジ'],
-  ['Orchid', '濃紺とピンク'],
-  ['Periwinkle', '濃紺と淡い青紫'],
+  ['Orchid', 'YamaPlayerの黒い背景、白い文字、ピンクのアクセント'],
+  ['Periwinkle', 'KineL V3のダークグレーと白い文字'],
   ['RedBlack', '黒と赤、白い文字'],
   ['WhiteBlue', '白と青、濃紺の文字'],
   ['Monochrome', '白と黒の無彩色'],
-  ['DefaultThemeGlass', '標準配色の半透明版'],
+  ['DefaultThemeGlass', '旧DefaultThemeの半透明配色'],
 ];
 
 export default function ThemeGallery() {

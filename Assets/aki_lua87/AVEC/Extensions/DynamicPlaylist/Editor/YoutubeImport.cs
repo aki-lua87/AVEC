@@ -125,19 +125,19 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 if ((uri.Scheme != "https" && uri.Scheme != "http") ||
                     (uri.Host != "youtube.com" && uri.Host != "www.youtube.com" && uri.Host != "m.youtube.com" &&
                      uri.Host != "music.youtube.com" && uri.Host != "youtu.be"))
-                    throw new ArgumentException("YouTubeのプレイリストURL、またはプレイリストIDを入力してください。");
+                    throw new ArgumentException("YouTubeの再生リストURL、または再生リストIDを入力してください。");
                 id = null;
                 foreach (string parameter in uri.Query.TrimStart('?').Split('&'))
                 {
                     int separator = parameter.IndexOf('=');
                     if (separator < 0 || parameter.Substring(0, separator) != "list") continue;
-                    if (id != null) throw new ArgumentException("listが複数指定されています。YouTubeのプレイリストURLを確認してください。");
+                    if (id != null) throw new ArgumentException("listが複数指定されています。YouTubeの再生リストURLを確認してください。");
                     id = Uri.UnescapeDataString(parameter.Substring(separator + 1));
                 }
             }
             // Playlist IDs vary in prefix/length; a single video ID (11 chars) is not a playlist.
             if (id == null || !Regex.IsMatch(id, @"^[A-Za-z0-9_-]{12,100}$"))
-                throw new ArgumentException("list=を含むYouTube URL、またはプレイリストIDを入力してください（動画URLだけでは取り込めません）。");
+                throw new ArgumentException("list=を含むYouTube URL、または再生リストIDを入力してください（動画URLだけでは取り込めません）。");
             return id;
         }
 
@@ -150,15 +150,15 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             using (var response = await client.GetAsync(source))
             {
                 if (!response.IsSuccessStatusCode)
-                    throw new InvalidOperationException("プレイリストを取得できませんでした（HTTP " + (int)response.StatusCode + "）。公開状態・IDを確認し、時間を空けて再試行してください。");
+                    throw new InvalidOperationException("再生リストを取得できませんでした（HTTP " + (int)response.StatusCode + "）。公開状態・IDを確認し、時間を空けて再試行してください。");
                 var data = JsonUtility.FromJson<Response>(await response.Content.ReadAsStringAsync());
                 if (data?.titles == null || data.urls == null || data.urls.Length == 0 || data.titles.Length != data.urls.Length)
-                    throw new InvalidOperationException("プレイリストの動画一覧を取得できませんでした。空のリストや非公開リストは取り込めません。");
+                    throw new InvalidOperationException("再生リストの動画一覧を取得できませんでした。空のリストや非公開リストは取り込めません。");
                 var videos = new PlaylistEntry[dynamic ? 50 : Math.Min(limit, data.urls.Length)];
                 for (int i = 0; i < videos.Length; i++)
                 {
                     if (i < data.urls.Length && (!Uri.TryCreate(data.urls[i], UriKind.Absolute, out var url) || (url.Scheme != "https" && url.Scheme != "http")))
-                        throw new InvalidOperationException("プレイリストの動画一覧に不正なURLが含まれています。");
+                        throw new InvalidOperationException("再生リストの動画一覧に不正なURLが含まれています。");
                     videos[i] = new PlaylistEntry {
                         title = i >= data.titles.Length || string.IsNullOrEmpty(data.titles[i]) ? (i + 1).ToString() : data.titles[i],
                         url = dynamic ? Server + "/yt/pl/" + id + "/video?n=" + i : data.urls[i],

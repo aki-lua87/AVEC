@@ -26,8 +26,8 @@ they do not need separate classes or folders by default.
 `ConnectorDefinition.SupportedMajorVersion` records the supported API major.
 KineL V2 retains its existing `KineL` connector ID, directory, class names and
 asset GUIDs for serialized-reference compatibility. Its display name is now
-`KineL V2`; the new connector ID is `KineLV3`. ProTV records major version `3`
-and displays `ProTV V3`. Do not infer KineL V2's API from the installed package
+`KineL V2`; the new connector ID is `KineLV3`.
+Do not infer KineL V2's API from the installed package
 version: package 3.4.3 contains both the legacy V2 and V3 implementations.
 
 ## Demo scene

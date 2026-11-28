@@ -265,6 +265,14 @@ namespace aki_lua87.AVEC.SimpleScreen
                 if (adapter != null) adapter._NativeStarted();
             }
         }
+        public int _Resync()
+        {
+            if (NetworkCalling.InNetworkCall || !_Available()) return 0;
+            if (!_Ready() || !_Seekable()) return 4;
+            Align(true);
+            NotifyState();
+            return 1;
+        }
         public override void OnVideoStart() { if (ready) { _ApplyAudio(); NotifyState(); } }
         public override void OnVideoEnd()
         {

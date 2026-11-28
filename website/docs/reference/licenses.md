@@ -15,6 +15,6 @@ Zen Maru Gothic Regularは **SIL Open Font License 1.1** です。ライセン�
 
 ## 外部プレイヤーとSDK
 
-外部プレイヤー、RTab、SDK等の帰属表示、公式配布先、利用条件とProTV／ArchiTech.SDK等のライセンス全文は、[THIRD_PARTY_NOTICES.txt](https://github.com/aki-lua87/AVEC/blob/master/Assets/aki_lua87/AVEC/Core/THIRD_PARTY_NOTICES.txt)にまとめています。
+配布 ZIP の `LICENSE` に、AVEC の MIT ライセンスと収録パッケージに必要な外部ライセンス・帰属表示が入っています。外部ライセンス・帰属表示はリポジトリの [THIRD_PARTY_NOTICES.txt](https://github.com/aki-lua87/AVEC/blob/master/Assets/aki_lua87/AVEC/Core/THIRD_PARTY_NOTICES.txt) でも確認できます。
 
 外部プレイヤー本体のソース・ネイティブPrefab・導入パッケージは同梱しません。

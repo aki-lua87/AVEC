@@ -73,12 +73,37 @@ namespace aki_lua87.CommonVideoPlaylist
         public Sprite playIcon;
         public Sprite pauseIcon;
         public Text connectionLabel;
+        // Optional presentation wiring; existing scenes without these references keep their layout.
+        [HideInInspector] public bool modernPresentation;
+        [HideInInspector] public Text nowPlayingStatus;
+        [HideInInspector] public Text nowPlayingTitle;
+        [HideInInspector] public float nowPlayingStandbyOffset;
+        private bool nowPlayingTitleCentered = true;
+        [HideInInspector] public Image nowPlayingProgress;
+        [HideInInspector] public GameObject nowPlayingProgressTrack;
+        [HideInInspector] public Image transportBackground;
+        [HideInInspector] public Color transportActiveColor = Color.white;
+        [HideInInspector] public Color transportStandbyColor = new Color(1, 1, 1, .06f);
+        [HideInInspector] public GameObject queueEmptyState;
+        [HideInInspector] public Button queueNextButton;
+        [HideInInspector] public Text detailSourceLabel;
+        [HideInInspector] public RectTransform detailContent;
+        [HideInInspector] public RectTransform detailSelectButton;
+        [HideInInspector] public RectTransform detailPlayButton;
+        // Editor-wired sidebar presentation, in queue/history/saved/regular-tab order.
+        [HideInInspector] public Image[] sidebarRows = new Image[0];
+        [HideInInspector] public Text[] sidebarLabels = new Text[0];
+        [HideInInspector] public Image[] sidebarIcons = new Image[0];
+        [HideInInspector] public GameObject[] sidebarMarkers = new GameObject[0];
+        [HideInInspector] public Color sidebarMutedColor;
+        [HideInInspector] public Color sidebarSelectedColor;
         // Local visibility only. Editor wiring keeps the optional Remote package independent.
         [HideInInspector] public GameObject[] remoteObjects = new GameObject[0];
         [HideInInspector] public GameObject remoteToggleButton;
         [HideInInspector] public GameObject remoteOffSlash;
         // Persisted editor wiring for local ray-pointer hints; the panel never blocks rays.
         [HideInInspector] public RectTransform controlTip;
+        [HideInInspector] public bool enableControlTips;
         [HideInInspector] public Text controlTipLabel;
         [HideInInspector] public RectTransform[] controlTipTargets = new RectTransform[0];
         private RectTransform activeTipTarget;
@@ -219,7 +244,7 @@ namespace aki_lua87.CommonVideoPlaylist
                 int index = i;
                 bool visible = index < count && (userAddPanel == null || !userAddPanel.activeSelf);
                 if (i < userRows.Length && userRows[i] != null) userRows[i].SetActive(visible);
-                if (userLabels[i] != null) userLabels[i].text = visible ? localUserData._Title(index) : "";
+                SetSingleLine(userLabels[i], visible ? localUserData._Title(index) : "");
             }
         }
         public void _PollVolume()
@@ -291,7 +316,7 @@ namespace aki_lua87.CommonVideoPlaylist
         public void _ShowMuteTip() { ShowControlTip(3, "ミュートON/OFF"); }
         private void ShowControlTip(int index, string caption)
         {
-            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || controlTip == null || controlTipLabel == null ||
+            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !enableControlTips || controlTip == null || controlTipLabel == null ||
                 index < 0 || index >= controlTipTargets.Length) return;
             var target = controlTipTargets[index];
             if (target == null || !target.gameObject.activeInHierarchy) return;
@@ -335,12 +360,60 @@ namespace aki_lua87.CommonVideoPlaylist
             _RefreshRemoteToggle();
             if (activeTipTarget != null && !activeTipTarget.gameObject.activeInHierarchy) _HideControlTip();
             _RefreshPlaybackMode();
-            if (connectionLabel != null) connectionLabel.text = "接続先: " + (adapter == null || !adapter.localAvailable ? "未接続" : connectionName);
+            if (connectionLabel != null && connectionLabel.gameObject.activeSelf) connectionLabel.gameObject.SetActive(false);
             if (volumeIcon != null) volumeIcon.sprite = adapter != null && adapter.localMuted ? mutedIcon : speakerIcon;
             if (transportIcon != null) transportIcon.sprite = adapter != null && adapter.localPlaying ? pauseIcon : playIcon;
             float value = adapter == null ? -1f : adapter.localVolume;
             if (volumeSlider != null) { volumeSlider.interactable = value >= 0f; if (value >= 0f) volumeSlider.SetValueWithoutNotify(value); }
             if (volumeLabel != null) volumeLabel.text = value < 0f ? "—" : Mathf.RoundToInt(value * 100f) + "%";
+            if (modernPresentation) RefreshNowPlaying();
+        }
+        private void RefreshNowPlaying()
+        {
+            bool hasVideo = adapter != null && !VRCUrl.IsNullOrEmpty(adapter.localUrl);
+            if (nowPlayingTitle != null && nowPlayingTitleCentered == hasVideo)
+            {
+                var bounds = nowPlayingTitle.transform.parent.name == "Now playing title viewport"
+                    ? (RectTransform)nowPlayingTitle.transform.parent : nowPlayingTitle.rectTransform;
+                var position = bounds.anchoredPosition;
+                position.y += hasVideo ? -nowPlayingStandbyOffset : nowPlayingStandbyOffset;
+                bounds.anchoredPosition = position;
+                nowPlayingTitleCentered = !hasVideo;
+            }
+            if (nowPlayingStatus != null)
+            {
+                nowPlayingStatus.text = !hasVideo ? "" : adapter.localPlaying ? "NOW PLAYING" : "PAUSED";
+                if (nowPlayingStatus.gameObject.activeSelf != hasVideo) nowPlayingStatus.gameObject.SetActive(hasVideo);
+            }
+            if (transportBackground != null) transportBackground.color = hasVideo ? transportActiveColor : transportStandbyColor;
+            string title = "再生中の動画はありません";
+            if (hasVideo)
+            {
+                title = string.IsNullOrEmpty(adapter.localTitle) ? adapter.localUrl.Get() : adapter.localTitle;
+            }
+            if (nowPlayingStatus != null) nowPlayingStatus.color = hasVideo ? accentColor : iconColor * new Color(1, 1, 1, .55f);
+            if (transportIcon != null) transportIcon.color = hasVideo ? accentColor : iconColor * new Color(1, 1, 1, .55f);
+            if (nowPlayingTitle != null) nowPlayingTitle.text = title.Replace("\r", " ").Replace("\n", " ").TrimEnd();
+            if (nowPlayingTitle != null) nowPlayingTitle.color = hasVideo ? iconColor : iconColor * new Color(1, 1, 1, .55f);
+        }
+        private void SetSingleLine(Text label, string value)
+        {
+            if (label == null) return;
+            if (modernPresentation && value != null) value = value.Replace("\r", " ").Replace("\n", " ");
+            label.text = value;
+            if (!modernPresentation || string.IsNullOrEmpty(value)) return;
+            float width = label.rectTransform.rect.width;
+            if (width <= 0 || label.preferredWidth <= width) return;
+            int low = 0; int high = value.Length;
+            while (low < high)
+            {
+                int mid = (low + high + 1) / 2;
+                label.text = value.Substring(0, mid) + "…";
+                if (label.preferredWidth <= width) low = mid; else high = mid - 1;
+            }
+            // Avoid ending a label on the first half of a UTF-16 pair.
+            if (low > 0 && value[low - 1] >= '\uD800' && value[low - 1] <= '\uDBFF') low--;
+            label.text = value.Substring(0, low) + "…";
         }
         public void _EnqueueVideo(int index)
         {
@@ -419,6 +492,8 @@ namespace aki_lua87.CommonVideoPlaylist
         public void _RefreshQueue()
         {
             int count = adapter == null ? 0 : adapter._QueueCount();
+            if (queueEmptyState != null) queueEmptyState.SetActive(count == 0 && (queueAddPanel == null || !queueAddPanel.activeSelf));
+            if (queueNextButton != null) queueNextButton.interactable = count > 0;
             if (queueButtonLabel != null) queueButtonLabel.text = "再生キュー";
             if (queueLabels.Length == 0) return;
             int pages = Mathf.Max(1, (count + queueLabels.Length - 1) / queueLabels.Length);
@@ -429,7 +504,7 @@ namespace aki_lua87.CommonVideoPlaylist
                 int index = queuePage * queueLabels.Length + i;
                 bool visible = index < count && (queueAddPanel == null || !queueAddPanel.activeSelf);
                 if (i < queueRows.Length && queueRows[i] != null) queueRows[i].SetActive(visible);
-                if (queueLabels[i] != null) queueLabels[i].text = visible ? adapter._QueueDisplayTitle(index) : "";
+                SetSingleLine(queueLabels[i], visible ? adapter._QueueDisplayTitle(index) : "");
             }
             _RefreshProgress();
         }
@@ -470,10 +545,17 @@ namespace aki_lua87.CommonVideoPlaylist
             detailVideo = index; detailPlaybackUrl = url; detailName = title;
             detailFromUserList = fromUserList; RefreshDetailUserAction();
             if (detailTitle != null) detailTitle.text = title;
+            if (modernPresentation) LayoutModernDetails();
             detailUrlInput.text = string.IsNullOrEmpty(displayUrl) ? url.Get() : displayUrl;
             if (detailQueueButton != null) detailQueueButton.SetActive(enableQueue);
             historyUrlPanel.transform.SetAsLastSibling();
             historyUrlPanel.SetActive(true);
+            if (modernPresentation && detailContent != null)
+            {
+                var scroll = historyUrlPanel.GetComponent<ScrollRect>();
+                if (scroll != null) { scroll.StopMovement(); scroll.verticalNormalizedPosition = 1; }
+                _ScrollModernDetails();
+            }
         }
         public void _PlayDetails()
         {
@@ -502,8 +584,34 @@ namespace aki_lua87.CommonVideoPlaylist
                 {
                     detailName = localUserData._Title(i);
                     if (detailTitle != null) detailTitle.text = detailName;
+                    if (modernPresentation) LayoutModernDetails();
                     return;
                 }
+        }
+        private void LayoutModernDetails()
+        {
+            if (detailTitle == null || detailContent == null || detailUrlInput == null) return;
+            if (detailSourceLabel != null) detailSourceLabel.text = selectedTab >= 0 && selectedTab < tabNames.Length ? tabNames[selectedTab] : selectedTab == -3 ? "保存リスト" : "再生履歴";
+            float titleHeight = Mathf.Max(30, detailTitle.preferredHeight);
+            var rect = detailTitle.rectTransform;
+            rect.sizeDelta = new Vector2(rect.sizeDelta.x, titleHeight);
+            float available = ((RectTransform)detailContent.parent).rect.height;
+            detailContent.sizeDelta = new Vector2(detailContent.sizeDelta.x, Mathf.Max(available, 62 + titleHeight + 126));
+            _ScrollModernDetails();
+        }
+        public void _ScrollModernDetails()
+        {
+            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !modernPresentation || detailContent == null || detailTitle == null || detailUrlInput == null) return;
+            float offset = detailContent.anchoredPosition.y;
+            var rect = detailTitle.rectTransform;
+            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, offset - 56);
+            float urlTop = 62 + rect.rect.height;
+            rect = detailUrlInput.GetComponent<RectTransform>();
+            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, offset - urlTop);
+            if (detailSourceLabel != null) { rect = detailSourceLabel.rectTransform; rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, offset - 18); }
+            if (detailPlayButton != null) detailPlayButton.anchoredPosition = new Vector2(detailPlayButton.anchoredPosition.x, offset - urlTop - 64);
+            if (detailQueueButton != null) { rect = detailQueueButton.GetComponent<RectTransform>(); rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, offset - urlTop - 64); }
+            if (detailSelectButton != null) detailSelectButton.anchoredPosition = new Vector2(detailSelectButton.anchoredPosition.x, offset - urlTop - 8);
         }
         private void RefreshDetailUserAction()
         {
@@ -541,6 +649,7 @@ namespace aki_lua87.CommonVideoPlaylist
         public void _RefreshTabInfo()
         {
             if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall) return;
+            RefreshSidebarSelection();
             if (listPickerLabel != null)
             {
                 string name = "リストを選択";
@@ -563,6 +672,23 @@ namespace aki_lua87.CommonVideoPlaylist
                 bool show = selectedTab >= 0 && loadingTabs != null && selectedTab < loadingTabs.Length && loadingTabs[selectedTab];
                 loadingIcon.SetActive(show);
                 if (show && !loadingAnimationScheduled) { loadingAnimationScheduled = true; SendCustomEventDelayedSeconds(nameof(_AnimateLoading), .1f); }
+            }
+        }
+        private void RefreshSidebarSelection()
+        {
+            if (!modernPresentation) return;
+            for (int i = 0; i < sidebarRows.Length; i++)
+            {
+                bool selected = i == 0 ? selectedTab == -1 : i == 1 ? selectedTab == -2 : i == 2 ? selectedTab == -3 : selectedTab == i - 3;
+                Color color = selected ? accentColor : sidebarMutedColor;
+                if (sidebarRows[i] != null) sidebarRows[i].color = selected ? sidebarSelectedColor : Color.clear;
+                if (i < sidebarLabels.Length && sidebarLabels[i] != null)
+                {
+                    sidebarLabels[i].color = color;
+                    sidebarLabels[i].fontStyle = selected ? FontStyle.Bold : FontStyle.Normal;
+                }
+                if (i < sidebarIcons.Length && sidebarIcons[i] != null) sidebarIcons[i].color = color;
+                if (i < sidebarMarkers.Length && sidebarMarkers[i] != null) sidebarMarkers[i].SetActive(selected);
             }
         }
         public void _ToggleListPicker()
@@ -596,7 +722,7 @@ namespace aki_lua87.CommonVideoPlaylist
             {
                 int index = historyPage * historyLabels.Length + i;
                 if (i < historyRows.Length && historyRows[i] != null) historyRows[i].SetActive(index < count);
-                if (historyLabels[i] != null) historyLabels[i].text = index < count ? adapter._HistoryDisplayTitle(index) : "";
+                SetSingleLine(historyLabels[i], index < count ? adapter._HistoryDisplayTitle(index) : "");
             }
         }
         public bool _EntryVisible(int index) { return hiddenEntries == null || index >= hiddenEntries.Length || !hiddenEntries[index]; }
@@ -645,6 +771,24 @@ namespace aki_lua87.CommonVideoPlaylist
             // Older, unmigrated instances remain usable.
             for (int i = 0; i < videoImages.Length; i++) if (videoImages[i] != null)
                 videoImages[i].gameObject.SetActive(selectedTab >= 0 && i < videoTabs.Length && videoTabs[i] == selectedTab && _EntryVisible(i));
+            ScheduleVisibleTitles();
+        }
+
+        private bool visibleTitlesScheduled;
+        private void ScheduleVisibleTitles()
+        {
+            if (!modernPresentation || visibleTitlesScheduled) return;
+            visibleTitlesScheduled = true;
+            // Inactive rows retain their old width until the layout pass after activation.
+            SendCustomEventDelayedFrames(nameof(_RefreshVisibleTitles), 1);
+        }
+        public void _RefreshVisibleTitles()
+        {
+            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall) return;
+            visibleTitlesScheduled = false;
+            for (int i = 0; i < videoLabels.Length && i < titles.Length && i < videoTabs.Length; i++)
+                if (videoLabels[i] != null && videoLabels[i].gameObject.activeInHierarchy && videoTabs[i] == selectedTab)
+                    SetSingleLine(videoLabels[i], titles[i]);
         }
 
         // Wired to ScrollRect.onValueChanged as a local SendCustomEvent, preserving other listeners.
@@ -684,15 +828,12 @@ namespace aki_lua87.CommonVideoPlaylist
             videoTopSpacer.gameObject.SetActive(first > 0);
             videoBottomSpacer.gameObject.SetActive(last < windowCount - 1);
             windowFirst = first; windowLast = last;
+            ScheduleVisibleTitles();
         }
-        private string progressUrl = "";
-        private int progressSelection = -2;
-        private int progressVideo = -1;
-        private int shownVideoProgress = -1;
-        private int shownQueueProgress = -1;
         private bool progressInitialized;
         public void _RefreshProgress()
         {
+            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall) return;
             if (!progressInitialized)
             {
                 progressInitialized = true;
@@ -700,36 +841,10 @@ namespace aki_lua87.CommonVideoPlaylist
                 for (int i = 0; i < queueProgress.Length; i++) if (queueProgress[i] != null) queueProgress[i].gameObject.SetActive(false);
             }
             float progress = adapter == null ? -1f : adapter.localProgress;
-            VRCUrl current = progress >= 0f ? adapter.localUrl : VRCUrl.Empty;
-            string raw = VRCUrl.IsNullOrEmpty(current) ? "" : current.Get();
-            if (raw != progressUrl || progressSelection != selectedVideo)
-            {
-                progressUrl = raw; progressSelection = selectedVideo; progressVideo = -1;
-                if (raw.Length > 0)
-                {
-                    if (selectedVideo >= 0 && selectedVideo < urls.Length && !VRCUrl.IsNullOrEmpty(urls[selectedVideo]) && urls[selectedVideo].Get() == raw)
-                        progressVideo = selectedVideo;
-                    else for (int i = 0; i < urls.Length; i++)
-                        if (!VRCUrl.IsNullOrEmpty(urls[i]) && urls[i].Get() == raw) { progressVideo = i; break; }
-                }
-            }
-            bool queuePlaying = adapter != null && adapter._QueueIsPlaying(0);
-            int video = !queuePlaying && progress >= 0f && progressVideo >= 0 && progressVideo < videoProgress.Length && _EntryVisible(progressVideo) ? progressVideo : -1;
-            int queued = progress >= 0f && queuePage == 0 && queuePlaying && queueProgress.Length > 0 ? 0 : -1;
-            if (shownVideoProgress != video)
-            {
-                if (shownVideoProgress >= 0 && videoProgress[shownVideoProgress] != null) videoProgress[shownVideoProgress].gameObject.SetActive(false);
-                shownVideoProgress = video;
-                if (video >= 0 && videoProgress[video] != null) videoProgress[video].gameObject.SetActive(true);
-            }
-            if (shownQueueProgress != queued)
-            {
-                if (shownQueueProgress >= 0 && queueProgress[shownQueueProgress] != null) queueProgress[shownQueueProgress].gameObject.SetActive(false);
-                shownQueueProgress = queued;
-                if (queued >= 0 && queueProgress[queued] != null) queueProgress[queued].gameObject.SetActive(true);
-            }
-            if (video >= 0 && videoProgress[video] != null) videoProgress[video].fillAmount = progress;
-            if (queued >= 0 && queueProgress[queued] != null) queueProgress[queued].fillAmount = progress;
+            bool visible = adapter != null && !VRCUrl.IsNullOrEmpty(adapter.localUrl) &&
+                progress >= 0f && !float.IsNaN(progress) && !float.IsInfinity(progress);
+            if (nowPlayingProgressTrack != null) nowPlayingProgressTrack.SetActive(visible);
+            if (nowPlayingProgress != null) nowPlayingProgress.fillAmount = visible ? Mathf.Clamp01(progress) : 0f;
         }
         public void _ChangeVolume()
         {
@@ -816,12 +931,22 @@ namespace aki_lua87.CommonVideoPlaylist
 
         public void _SelectVideo(int index)
         {
-            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || index < 0 || index >= urls.Length || index >= titles.Length || !_EntryVisible(index)) return;
-            if (selectedTab >= 0 && loadingTabs != null && selectedTab < loadingTabs.Length && loadingTabs[selectedTab]) return;
+            if (!CanSelectVideo(index)) return;
             string display = resolvedUrls != null && index < resolvedUrls.Length ? resolvedUrls[index] : "";
-            // Do not expose the redirect URL as the actual URL before a dynamic response arrives.
-            if (index < dynamicTitleIndices.Length && dynamicTitleIndices[index] >= 0 && string.IsNullOrEmpty(display)) return;
             OpenDetails(index, urls[index], titles[index], display, false);
+        }
+        public void _PlayVideoDirect(int index)
+        {
+            if (!CanSelectVideo(index)) return;
+            PlayVideo(index);
+        }
+        private bool CanSelectVideo(int index)
+        {
+            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || index < 0 || index >= urls.Length || index >= titles.Length || !_EntryVisible(index)) return false;
+            if (selectedTab >= 0 && loadingTabs != null && selectedTab < loadingTabs.Length && loadingTabs[selectedTab]) return false;
+            // Dynamic entries become actionable only after their title and resolved URL arrive.
+            return index >= dynamicTitleIndices.Length || dynamicTitleIndices[index] < 0 ||
+                (resolvedUrls != null && index < resolvedUrls.Length && !string.IsNullOrEmpty(resolvedUrls[index]));
         }
         private void PlayVideo(int index)
         {

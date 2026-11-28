@@ -12,7 +12,7 @@ const text = (x, y, label, size = 22, color = '#183a43', extra = '') => `<text x
 const box = (x, y, w, h, fill, radius = 12, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${radius}" fill="${fill}" ${extra}/>`;
 const svg = (w, h, title, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(title)}"><title>${esc(title)}</title><g font-family="'Yu Gothic','Meiryo',sans-serif">${body}</g></svg>\n`;
 const write = (name, title, body, height = 380) => fs.writeFileSync(path.join(imageDir, name), svg(960, height, title, box(0, 0, 960, height, '#f1f7f7', 16) + body));
-const themes = ['DarkMono', 'DefaultTheme', 'Mint', 'Amber', 'Orchid', 'Periwinkle', 'RedBlack', 'WhiteBlue', 'Monochrome', 'DefaultThemeGlass'];
+const themes = ['DarkMono', 'BlackCyan', 'Mint', 'Amber', 'Orchid', 'Periwinkle', 'RedBlack', 'WhiteBlue', 'Monochrome', 'DefaultThemeGlass'];
 for (const name of themes) {
   const source = fs.readFileSync(path.join(root, `Assets/aki_lua87/AVEC/Features/Playlist/Samples/Themes/${name}.asset`), 'utf8');
   const palette = {};

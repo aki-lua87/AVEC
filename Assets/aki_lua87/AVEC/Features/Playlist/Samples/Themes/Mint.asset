@@ -12,12 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0a29602582e47794f9c5138278a1fae5, type: 3}
   m_Name: Mint
   m_EditorClassIdentifier: 
-  background: {r: 0.035, g: 0.055, b: 0.085, a: 1}
-  surface: {r: 0.055, g: 0.08, b: 0.12, a: 1}
-  button: {r: 0.12, g: 0.16, b: 0.22, a: 1}
-  selected: {r: 0.1125, g: 0.387, b: 0.34199998, a: 1}
-  accent: {r: 0.25, g: 0.86, b: 0.76, a: 1}
-  text: {r: 0.92, g: 0.96, b: 1, a: 1}
-  mutedText: {r: 0.57, g: 0.66, b: 0.76, a: 1}
+  background: {r: 0.15294118, g: 0.16470589, b: 0.1882353, a: 1}
+  surface: {r: 0.1882353, g: 0.2, b: 0.22352941, a: 1}
+  button: {r: 0.32941177, g: 0.32941177, b: 0.32941177, a: 1}
+  selected: {r: 0.21960784, g: 0.3137255, b: 0.34117648, a: 1}
+  accent: {r: 0.2784314, g: 0.94509804, b: 1, a: 1}
+  text: {r: 0.2784314, g: 0.94509804, b: 1, a: 1}
+  mutedText: {r: 0.67058825, g: 0.6862745, b: 0.72156864, a: 1}
   buttonHighlightTint: {r: 0.85, g: 0.95, b: 1, a: 1}
   buttonPressedTint: {r: 0.65, g: 0.75, b: 0.8, a: 1}

@@ -153,7 +153,6 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             Position(root, "Volume caption", 76, 496, 36, 44);
             Position(root, "Volume rail", 124, 505, 168, 28);
             Position(root, "Volume value", 304, 496, 48, 44);
-            Position(root, "Remote toggle", 376, 496, 44, 44);
             if (view.volumeLabel != null) { view.volumeLabel.fontSize = 18; view.volumeLabel.resizeTextMaxSize = 18; PlaylistConnections.Save(view.volumeLabel); }
             if (view.volumeSlider != null && view.volumeSlider.handleRect != null)
             {
@@ -182,9 +181,186 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 var rect = (RectTransform)view.loadingIcon.transform;
                 PlaylistAppearance.Place(rect, 196, 295, 48, 48);
             }
+            RefineHeaderAndFooter(view);
             // New geometry only; all colors, fonts, data, connection and root transforms survive.
             Canvas.ForceUpdateCanvases();
             foreach (var layout in setup.GetComponentsInChildren<VerticalLayoutGroup>(true)) LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)layout.transform);
+        }
+
+        // Adjust only the compact chrome, including existing instances with authored dimensions.
+        public static void RefineHeaderAndFooter(PlaylistView view)
+        {
+            var root = (RectTransform)view.transform;
+            var picker = root.Find("List picker") as RectTransform;
+            if (picker == null || root.rect.width >= 600) return;
+
+            var mode = (RectTransform)root.Find("Playback mode");
+            var brand = root.Find("Library title").GetComponent<Text>();
+            float modeTop = TextBottom(root, brand) - 30;
+            Undo.RecordObject(mode, "Fit compact playback mode");
+            PlaylistAppearance.Place(mode, mode.anchoredPosition.x + mode.rect.width - 32, modeTop, 32, 30);
+            if (view.playbackModeIcon != null)
+            {
+                var icon = view.playbackModeIcon.rectTransform;
+                Undo.RecordObject(icon, "Center compact playback mode icon");
+                icon.anchorMin = icon.anchorMax = icon.pivot = new Vector2(.5f, .5f);
+                icon.anchoredPosition = Vector2.zero;
+                icon.sizeDelta = new Vector2(18, 18);
+                PlaylistConnections.Save(icon);
+            }
+            PlaylistReleaseVersion.AlignWithBrand(view);
+
+            DistributeVerticalSpacing(view);
+            ArrangePlaybackAndVolume(view);
+        }
+
+        public static void DistributeVerticalSpacing(PlaylistView view)
+        {
+            var root = (RectTransform)view.transform;
+            var picker = root.Find("List picker") as RectTransform;
+            if (picker == null || view.videoScroll == null || root.rect.width >= 600) return;
+
+            var videos = (RectTransform)view.videoScroll.transform;
+            float height = root.rect.height;
+            float listBottom = height - 66;
+            float pickerShift = Top(root, picker) - 80;
+            float contentShift = Top(root, videos) - 156;
+            float loaderShift = (contentShift + Top(root, videos) + videos.rect.height - listBottom) / 2;
+            MoveTo(root, root.Find("Divider") as RectTransform, 70);
+            MoveUp(picker, pickerShift);
+            MoveUp(root.Find(DescriptionClip) as RectTransform, contentShift);
+            foreach (string name in new[] { "Tabs", "Videos", "Queue panel", "History panel", "User list panel", "History URL", "Video details" })
+            {
+                var panel = root.Find(name) as RectTransform;
+                if (panel == null) continue;
+                float oldHeight = panel.rect.height;
+                float topShift = name == "Tabs" ? pickerShift : contentShift;
+                float bottomShift = Top(root, panel) + oldHeight - listBottom;
+                Undo.RecordObject(panel, "Expand compact playlist viewport");
+                panel.offsetMax += new Vector2(0, topShift);
+                panel.offsetMin += new Vector2(0, bottomShift);
+                PlaylistConnections.Save(panel);
+                float addedHeight = panel.rect.height - oldHeight;
+
+                // Keep the selector's outside-click target fixed to the screen.
+                MoveUp(panel.Find("List picker dismiss viewport") as RectTransform, -topShift);
+                Grow(panel.Find("Detail viewport") as RectTransform, addedHeight);
+                Grow(panel.Find("Detail scrollbar") as RectTransform, addedHeight);
+                if (view.detailContent != null && view.detailContent.IsChildOf(panel))
+                    Grow(view.detailContent, addedHeight);
+
+                var empty = panel.Find("Empty queue") as RectTransform;
+                Grow(empty, addedHeight);
+                if (empty != null)
+                {
+                    MoveUp(empty.Find("Icon") as RectTransform, -addedHeight / 2);
+                    MoveUp(empty.Find("Title") as RectTransform, -addedHeight / 2);
+                }
+                foreach (string formName in new[] { "Add video form", "Add user video form" })
+                {
+                    var form = panel.Find(formName) as RectTransform;
+                    if (form != null && Mathf.Approximately(form.rect.height, oldHeight)) Grow(form, addedHeight);
+                }
+            }
+            MoveUp(view.loadingIcon == null ? null : view.loadingIcon.transform as RectTransform, loaderShift);
+
+            bool hasTitle = view.nowPlayingTitle != null;
+            var play = (RectTransform)root.Find("Play");
+            float footerShift = Top(root, play) - (height - 57);
+            MoveUp(play, footerShift);
+            MoveTo(root, root.Find("Stop") as RectTransform, height - (hasTitle ? 59 : 57));
+            foreach (string name in new[] { "Volume caption", "Volume rail", "Volume value" })
+                MoveUp(root.Find(name) as RectTransform, footerShift);
+            if (hasTitle)
+            {
+                var title = view.nowPlayingTitle.rectTransform;
+                var bounds = title.parent.name == "Now playing title viewport" ? (RectTransform)title.parent : title;
+                MoveTo(root, root.Find("Now playing status") as RectTransform, height - 58);
+                MoveTo(root, bounds, height - 47);
+                MoveTo(root, root.Find("Now playing progress") as RectTransform, height - 25);
+            }
+        }
+
+        public static void ArrangePlaybackAndVolume(PlaylistView view)
+        {
+            var root = (RectTransform)view.transform;
+            if (view.listPickerPanel == null || root.rect.width >= 600) return;
+
+            PlaylistRemoteToggle.PositionButton(view);
+            var play = (RectTransform)root.Find("Play");
+            var caption = root.Find("Volume caption") as RectTransform;
+            var rail = root.Find("Volume rail") as RectTransform;
+            var value = view.volumeLabel == null ? null : view.volumeLabel.rectTransform;
+            float center = Top(root, play) + play.rect.height / 2;
+            float valueWidth = value == null ? 0 : value.rect.width;
+            float valueLeft = root.rect.width - 20 - valueWidth;
+            const float railWidth = 100;
+            const float gap = 8;
+            float railLeft = valueLeft - gap - railWidth;
+            float volumeLeft = railLeft - gap - (caption == null ? 0 : caption.rect.width);
+            PlaceVolumeControl(caption, volumeLeft, center, caption == null ? 0 : caption.rect.width);
+            PlaceVolumeControl(rail, railLeft, center, railWidth);
+            PlaceVolumeControl(value, valueLeft, center, valueWidth);
+
+            if (view.nowPlayingTitle != null)
+            {
+                var title = view.nowPlayingTitle.rectTransform;
+                var bounds = title.parent.name == "Now playing title viewport" ? (RectTransform)title.parent : title;
+                float left = root.InverseTransformPoint(bounds.TransformPoint(new Vector3(bounds.rect.xMin, 0, 0))).x - root.rect.xMin;
+                float titleWidth = volumeLeft - left - 12;
+                foreach (var rect in new[] { bounds, root.Find("Now playing status") as RectTransform, root.Find("Now playing progress") as RectTransform })
+                {
+                    if (rect == null) continue;
+                    Undo.RecordObject(rect, "Fit compact playback title beside volume");
+                    rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, titleWidth);
+                    PlaylistConnections.Save(rect);
+                }
+            }
+        }
+
+        static void PlaceVolumeControl(RectTransform rect, float left, float center, float width)
+        {
+            if (rect == null) return;
+            Undo.RecordObject(rect, "Arrange compact volume controls");
+            PlaylistAppearance.Place(rect, left, center - rect.rect.height / 2, width, rect.rect.height);
+        }
+
+        static float Top(RectTransform root, RectTransform rect)
+        {
+            return root.rect.yMax - root.InverseTransformPoint(rect.TransformPoint(new Vector3(0, rect.rect.yMax, 0))).y;
+        }
+
+        static float TextBottom(RectTransform root, Text label)
+        {
+            var generator = new TextGenerator();
+            var rect = label.rectTransform;
+            generator.Populate(label.text, label.GetGenerationSettings(rect.rect.size));
+            float bottom = 0;
+            foreach (var vertex in generator.verts)
+                bottom = Mathf.Max(bottom, root.rect.yMax - root.InverseTransformPoint(
+                    rect.TransformPoint(vertex.position / label.pixelsPerUnit)).y);
+            return bottom > 0 ? bottom : Top(root, rect) + rect.rect.height;
+        }
+
+        static void MoveTo(RectTransform root, RectTransform rect, float top)
+        {
+            if (rect != null) MoveUp(rect, Top(root, rect) - top);
+        }
+
+        static void MoveUp(RectTransform rect, float amount)
+        {
+            if (rect == null || Mathf.Abs(amount) < .01f) return;
+            Undo.RecordObject(rect, "Align compact playlist control");
+            rect.anchoredPosition += new Vector2(0, amount);
+            PlaylistConnections.Save(rect);
+        }
+
+        static void Grow(RectTransform rect, float amount)
+        {
+            if (rect == null || Mathf.Abs(amount) < .01f) return;
+            Undo.RecordObject(rect, "Expand compact playlist content");
+            rect.offsetMin -= new Vector2(0, amount);
+            PlaylistConnections.Save(rect);
         }
 
         public static void Details(PlaylistView view)
