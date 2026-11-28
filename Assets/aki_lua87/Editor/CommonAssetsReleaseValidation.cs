@@ -104,7 +104,8 @@ namespace aki_lua87.CommonAssets.Editor
                             throw new InvalidOperationException("配布Prefabに生成済み動画行が残っています: " + path + "/" + t.name);
                     foreach (var t in setup.tabContent.Cast<Transform>())
                         if (t.gameObject != setup.tabTemplate && t.gameObject != v.queueTabImage?.gameObject &&
-                            t.gameObject != v.historyTabImage?.gameObject && t.gameObject != v.userTabImage?.gameObject)
+                            t.gameObject != v.historyTabImage?.gameObject && t.gameObject != v.userTabImage?.gameObject &&
+                            !aki_lua87.CommonVideoPlaylist.Editor.PlaylistSidebarPresentation.IsSectionDecoration(t))
                             throw new InvalidOperationException("配布Prefabに生成済みタブが残っています: " + path + "/" + t.name);
                     if (setup.GetComponentsInChildren<Transform>(true).Any(t => t.name == "Add to queue") ||
                         setup.GetComponentsInChildren<PlaylistButton>(true).Any(b => b.enqueue) || v.queueAddButtons.Length != 0)

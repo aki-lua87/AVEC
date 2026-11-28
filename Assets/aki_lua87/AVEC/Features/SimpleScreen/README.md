@@ -15,7 +15,7 @@ AVEC-Core同梱の独自プレイヤーです。VRChat SDKのAVPro再生コン�
 
 `Assets/aki_lua87/AVEC/Prefabs/AVEC-SimpleScreenWithPlaylist.prefab` を配置すると、内蔵のPlaylistが接続済みの状態で使えます。Hierarchyの子オブジェクト **On-screen Playlist** にあるPlaylist Setupからリストと動画を設定します。初期設定では再生キューが有効です。
 
-下部操作バーの **Playlist** を押すと、操作した人の画面右側にリストが開きます。動画詳細から再生またはキューへの追加ができます。**Close** または **Playlist** を押すとリストを閉じます。
+画面右上にレイを当てて **Playlist** を押すと、操作した人の画面右側にリストが開きます。動画詳細から再生またはキューへの追加ができます。リスト、右上のボタン、下部の操作バーからレイを外すと、操作UIがフェードアウトします。**Close** または **Playlist** でもリストを閉じられます。
 
 ## モニターの操作
 

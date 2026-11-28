@@ -11,6 +11,10 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
     // Updates only the sidebar on existing UI. No menu, data bake or theme application.
     public static class PlaylistSidebarPresentation
     {
+        public static bool IsSectionDecoration(Transform item) =>
+            (item.name == "Library section" || item.name == "Playlist separator" || item.name == "Playlists section") &&
+            item.GetComponent<LayoutElement>() != null && item.GetComponentInChildren<VRC.Udon.UdonBehaviour>(true) == null;
+
         static void Save(UnityEngine.Object value) { if (value != null) PlaylistConnections.Save(value); }
         static RectTransform Child(Transform parent, string name)
         {
@@ -119,8 +123,6 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             var content = scroll.content; var layout = content.GetComponent<VerticalLayoutGroup>(); if (layout == null) return;
             var root = (RectTransform)view.transform; var background = view.transform.Find("Background").GetComponent<Image>().color;
             var muted = view.connectionLabel == null ? view.iconColor : view.connectionLabel.color;
-            var font = view.transform.Find("Library title").GetComponent<Text>().font;
-            var rounded = AssetDatabase.LoadAssetAtPath<Sprite>(PlaylistFactory.Root + "/Icons/modern-rounded.png");
             Undo.RegisterFullObjectHierarchyUndo(tabs.gameObject, "Match playlist sidebar design"); Undo.RecordObject(view, "Wire sidebar selection");
             if (view.listPickerPanel == null)
             {
@@ -139,12 +141,40 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             int verticalPadding = view.listPickerPanel == null ? 14 : 8;
             Undo.RecordObject(layout, "Group sidebar lists"); layout.padding = new RectOffset(12,4,verticalPadding,verticalPadding); layout.spacing = 0;
             layout.childAlignment = TextAnchor.UpperLeft; Save(layout);
-            var library = Header(content, "Library section", "", font, muted); library.SetSiblingIndex(0); library.gameObject.SetActive(false); Save(library); Save(library.gameObject);
-            var divider = Child(content, "Playlist separator"); Height(divider, 29);
-            var line = Child(divider, "Line"); var lineImage = line.GetComponent<Image>(); if (lineImage == null) lineImage = Undo.AddComponent<Image>(line.gameObject);
-            lineImage.color = Color.Lerp(background,muted,.12f); lineImage.raycastTarget = false;
-            line.anchorMin = new Vector2(0,1); line.anchorMax = Vector2.one; line.pivot = new Vector2(.5f,1); line.anchoredPosition = new Vector2(0,-14); line.sizeDelta = new Vector2(0,1); Save(line); Save(lineImage);
-            var playlists = Header(content, "Playlists section", "PLAYLISTS", font, muted, 0, 20);
+            RefreshEntries(view, true);
+            if (scroll.verticalScrollbar != null)
+            {
+                var bar = scroll.verticalScrollbar; var r = (RectTransform)bar.transform;
+                Undo.RecordObject(r, "Align slim sidebar scrollbar"); r.anchorMin = new Vector2(1,0); r.anchorMax = Vector2.one; r.pivot = new Vector2(1,.5f); r.anchoredPosition = new Vector2(-2,0); r.sizeDelta = new Vector2(6,-16); Save(r);
+                var bg = bar.GetComponent<Image>(); if (bg != null) { Undo.RecordObject(bg,"Transparent scrollbar track"); bg.color = Color.clear; Save(bg); }
+                var thumb = bar.targetGraphic; if (thumb != null) { Undo.RecordObject(thumb,"Quiet scrollbar handle"); thumb.color = new Color(muted.r,muted.g,muted.b,.15f); Save(thumb); }
+            }
+            Canvas.ForceUpdateCanvases();
+        }
+
+        public static void RefreshEntries(PlaylistView view, bool restyle = false)
+        {
+            var content = view.transform.Find("Tabs")?.GetComponent<ScrollRect>()?.content;
+            if (content == null || (!restyle && view.sidebarRows.Length == 0)) return;
+            var background = view.transform.Find("Background").GetComponent<Image>().color;
+            var muted = view.connectionLabel == null ? view.iconColor : view.connectionLabel.color;
+            var font = view.transform.Find("Library title").GetComponent<Text>().font;
+            var rounded = AssetDatabase.LoadAssetAtPath<Sprite>(PlaylistFactory.Root + "/Icons/modern-rounded.png");
+            var library = !restyle ? content.Find("Library section") : null;
+            if (library == null) library = Header(content, "Library section", "", font, muted);
+            library.SetSiblingIndex(0); library.gameObject.SetActive(false); Save(library); Save(library.gameObject);
+            var divider = Child(content, "Playlist separator");
+            if (restyle || divider.GetComponent<LayoutElement>() == null) Height(divider, 29);
+            var line = Child(divider, "Line"); var lineImage = line.GetComponent<Image>();
+            bool newLine = lineImage == null;
+            if (newLine) lineImage = Undo.AddComponent<Image>(line.gameObject);
+            if (restyle || newLine)
+            {
+                lineImage.color = Color.Lerp(background,muted,.12f); lineImage.raycastTarget = false;
+                line.anchorMin = new Vector2(0,1); line.anchorMax = Vector2.one; line.pivot = new Vector2(.5f,1); line.anchoredPosition = new Vector2(0,-14); line.sizeDelta = new Vector2(0,1); Save(line); Save(lineImage);
+            }
+            var playlists = !restyle ? content.Find("Playlists section") : null;
+            if (playlists == null) playlists = Header(content, "Playlists section", "PLAYLISTS", font, muted, 0, 20);
             var first = view.tabImages.FirstOrDefault(i => i != null);
             if (first != null) { Before(divider,first.transform); Before(playlists,first.transform); }
             divider.gameObject.SetActive(first != null); playlists.gameObject.SetActive(first != null); Save(divider); Save(playlists); Save(divider.gameObject); Save(playlists.gameObject);
@@ -157,10 +187,17 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             for (int i = 0; i < rows.Length; i++)
             {
                 var row = rows[i]; if (row == null) continue;
+                var label = row.GetComponentInChildren<Text>(true); view.sidebarLabels[i] = label;
+                var icon = row.transform.Find("Tab kind icon")?.GetComponent<Image>(); view.sidebarIcons[i] = icon;
+                var existingMarker = row.transform.Find("Selection marker");
+                if (!restyle && existingMarker != null)
+                {
+                    view.sidebarMarkers[i] = existingMarker.gameObject;
+                    continue;
+                }
                 bool active = i == selected; var color = active ? view.accentColor : muted;
                 Undo.RecordObject(row, "Style sidebar selection"); row.color = active ? view.sidebarSelectedColor : Color.clear; Save(row);
                 Height(row.rectTransform,36);
-                var label = row.GetComponentInChildren<Text>(true); view.sidebarLabels[i] = label;
                 if (label != null)
                 {
                     Undo.RecordObject(label, "Match sidebar typography"); label.fontSize = 13; label.resizeTextForBestFit = false;
@@ -171,7 +208,6 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                     else { Stretch(labelArea,40,0,12,0); Stretch(label.rectTransform,0,0,0,0); }
                     Save(label);
                 }
-                var icon = row.transform.Find("Tab kind icon")?.GetComponent<Image>(); view.sidebarIcons[i] = icon;
                 if (icon != null)
                 {
                     Undo.RecordObject(icon, "Use minimal sidebar icons"); icon.sprite = sprites[Mathf.Min(i,3)]; icon.type = Image.Type.Simple; icon.preserveAspect = true; icon.color = color; icon.raycastTarget = false;
@@ -191,15 +227,8 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 if (marquee != null) { UdonSharpEditorUtility.CopyUdonToProxy(marquee); marquee.fullTitle = source; marquee.singleLine = true; Save(marquee); }
                 Shorten(label,source); Save(label);
             }
-            if (scroll.verticalScrollbar != null)
-            {
-                var bar = scroll.verticalScrollbar; var r = (RectTransform)bar.transform;
-                Undo.RecordObject(r, "Align slim sidebar scrollbar"); r.anchorMin = new Vector2(1,0); r.anchorMax = Vector2.one; r.pivot = new Vector2(1,.5f); r.anchoredPosition = new Vector2(-2,0); r.sizeDelta = new Vector2(6,-16); Save(r);
-                var bg = bar.GetComponent<Image>(); if (bg != null) { Undo.RecordObject(bg,"Transparent scrollbar track"); bg.color = Color.clear; Save(bg); }
-                var thumb = bar.targetGraphic; if (thumb != null) { Undo.RecordObject(thumb,"Quiet scrollbar handle"); thumb.color = new Color(muted.r,muted.g,muted.b,.15f); Save(thumb); }
-            }
             ApplyIcons(view);
-            Save(view); Canvas.ForceUpdateCanvases();
+            Save(view);
         }
     }
 }

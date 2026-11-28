@@ -707,7 +707,12 @@ namespace aki_lua87.CommonVideoPlaylist
         {
             if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall) return;
             if (loadingIcon == null || !loadingIcon.activeInHierarchy) { loadingAnimationScheduled = false; return; }
-            loadingIcon.transform.Rotate(0f, 0f, -30f);
+            var icon = loadingIcon.transform;
+            var rect = loadingIcon.GetComponent<RectTransform>();
+            // Older Compact layouts use a corner pivot. Keep the visual center fixed during rotation.
+            Vector3 center = rect == null ? Vector3.zero : rect.TransformPoint(rect.rect.center);
+            icon.Rotate(0f, 0f, -30f);
+            if (rect != null) rect.position += center - rect.TransformPoint(rect.rect.center);
             SendCustomEventDelayedSeconds(nameof(_AnimateLoading), .1f);
         }
         public void _RefreshHistory()

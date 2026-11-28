@@ -22,6 +22,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 Undo.RecordObject(view, "Wire local control tips");
                 view.controlTip = existing == null ? CreatePanel(view) : existing;
                 view.controlTipLabel = view.controlTip.GetComponentInChildren<Text>(true);
+                if (existing == null) ApplyColors(setup);
                 PlaylistConnections.Save(view);
             }
             var targets = new[] {
@@ -53,6 +54,25 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             if (behaviour != null && (!behaviour.publicVariables.TryGetVariableValue<RectTransform>("controlTip", out savedPanel) || savedPanel != view.controlTip))
                 PlaylistConnections.Save(view);
         }
+        public static void ApplyColors(PlaylistSetup setup)
+        {
+            var view = setup.view;
+            if (view.controlTip == null) return;
+            var panel = view.controlTip.GetComponent<Image>();
+            if (panel == null) return;
+            var rootBackground = view.transform.Find("Background")?.GetComponent<Image>();
+            var theme = setup.theme;
+            Color background = theme != null ? theme.background : rootBackground != null ? rootBackground.color : view.normalColor;
+            Color text = theme == null ? view.iconColor : theme.text;
+            Color alternate = theme == null ? view.accentColor : theme.accent;
+            Color box = background;
+            box.a = background.a * .96f;
+            Color foreground = PlaylistThemeGraphics.ReadableText(text, alternate, background);
+            foreground.a = 1f;
+            PlaylistThemeGraphics.SetColor(panel, box);
+            PlaylistThemeGraphics.SetColor(view.controlTipLabel, foreground);
+        }
+
         static void AddEvent(EventTrigger trigger, PlaylistView view, EventTriggerType type, string method)
         {
             var backing = UdonSharpEditorUtility.GetBackingUdonBehaviour(view);
@@ -79,7 +99,6 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             var rect = (RectTransform)go.transform;
             rect.sizeDelta = new Vector2(244, 34);
             var background = go.GetComponent<Image>();
-            background.color = new Color(.035f, .045f, .06f, .96f);
             background.raycastTarget = false;
             var group = go.GetComponent<CanvasGroup>();
             group.blocksRaycasts = false;
@@ -90,7 +109,6 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             var label = labelGo.GetComponent<Text>();
             label.font = view.connectionLabel == null ? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf") : view.connectionLabel.font;
             label.fontSize = 16;
-            label.color = new Color(.96f, .97f, 1f);
             label.alignment = TextAnchor.MiddleCenter;
             label.supportRichText = false;
             label.raycastTarget = false;

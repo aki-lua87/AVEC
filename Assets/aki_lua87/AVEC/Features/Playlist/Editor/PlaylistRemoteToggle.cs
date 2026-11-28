@@ -136,7 +136,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             view.remoteOffSlash = slash.gameObject;
             PlaylistConnections.Save(view);
             PositionButton(view);
-            PlaylistAppearance.RefreshSupplementalTheme(setup);
+            PlaylistAppearance.RefreshSupplementalTheme(setup, go);
             PlaylistControlTips.Ensure(setup);
             // Include the new button in the existing VR finger-touch dispatch table.
             PlaylistTabletBuilder.RefreshBindings(setup);

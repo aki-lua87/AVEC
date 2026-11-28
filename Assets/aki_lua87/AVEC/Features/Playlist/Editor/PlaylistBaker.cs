@@ -132,6 +132,8 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             var tabRows = new List<Image>(view.tabImages ?? new Image[0]);
             var videoRows = new List<Image>(view.videoImages ?? new Image[0]);
             bool structureChanged = tabRows.Count != data.names.Count || videoRows.Count != data.titles.Count;
+            bool sidebarChanged = tabRows.Count != data.names.Count || !Equal(data.names, view.tabNames) ||
+                !EqualUrls(data.sources, view.titleSourceUrls);
             int selected = tabRows.FindIndex(row => row.color == view.selectedColor);
             if (selected < 0) selected = 0;
             selected = Mathf.Min(selected, data.names.Count - 1);
@@ -168,6 +170,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             view.titleSourceUrls = data.sources.ToArray(); view.dynamicTitleIndices = data.indices.ToArray();
             view.tabImages = tabRows.ToArray(); view.videoImages = videoRows.ToArray(); view.videoLabels = labels.ToArray();
             view.videoProgress = progress.ToArray();
+            if (sidebarChanged) PlaylistSidebarPresentation.RefreshEntries(view);
             PlaylistVirtualization.Ensure(view);
             if (structureChanged)
             {
@@ -242,6 +245,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             if (view.queueAddPanel != null) view.queueAddPanel.SetActive(false);
             if (view.videoScroll != null) view.videoScroll.gameObject.SetActive(false);
             PlaylistSpecialLists.Apply(setup);
+            PlaylistSidebarPresentation.RefreshEntries(view);
             PlaylistQueueUI.RefreshQueueControlLayout(view);
             PlaylistConnections.Save(view);
             PlaylistConnections.Save(setup);
@@ -269,6 +273,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
         {
             for (int i = content.childCount - 1; i >= 0; i--) {
                 if (content.GetChild(i).name == "Queue toggle" || content.GetChild(i).name == "History toggle" || content.GetChild(i).name == "User list toggle") continue;
+                if (PlaylistSidebarPresentation.IsSectionDecoration(content.GetChild(i))) continue;
                 PlaylistUndo.DestroyObjectImmediate(content.GetChild(i).gameObject);
             }
         }
@@ -302,6 +307,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                     if (setup.player != null && PlaylistConnections.Validate(setup) != null) PlaylistConnections.Connect(setup, setup.player);
                     if (setup.view != null) RecordUdon(setup.view);
                     ApplyData(setup, false);
+                    using (new PlaylistUndo.Scope(false)) PlaylistAppearance.ApplyTheme(setup);
                 }
         }
     }

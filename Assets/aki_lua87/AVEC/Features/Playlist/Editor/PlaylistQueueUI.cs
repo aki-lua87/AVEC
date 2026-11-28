@@ -224,6 +224,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             input.characterLimit = 0; input.readOnly = true; input.lineType = InputField.LineType.SingleLine;
             input.onEndEdit = new InputField.EndEditEvent(); input.onValueChanged = new InputField.OnChangeEvent();
             input.navigation = new Navigation { mode = Navigation.Mode.None };
+            bool createPlayButton = panel.Find("Play video") == null;
             EnsureDetailButton(panel, "Play video", "再生", view, "_PlayDetails", 12, 116, (width - 32) / 2);
             view.detailQueueButton = EnsureDetailButton(panel, "Queue video", "キューへ追加", view, "_EnqueueDetails", (width + 8) / 2, 116, (width - 32) / 2).gameObject;
             view.detailQueueButton.SetActive(view.enableQueue);
@@ -233,7 +234,9 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             panel.gameObject.SetActive(false);
             foreach (var component in panel.GetComponentsInChildren<Component>(true)) if (component != null) PlaylistConnections.Save(component);
             PlaylistConnections.Save(panel.gameObject); PlaylistConnections.Save(view);
-            PlaylistAppearance.RefreshSupplementalTheme(view.GetComponent<PlaylistSetup>());
+            var setup = view.GetComponent<PlaylistSetup>();
+            if (!view.modernPresentation) PlaylistAppearance.RefreshSupplementalTheme(setup, panel.gameObject);
+            else if (createPlayButton) PlaylistAppearance.ApplyDetailPlayTheme(setup);
             PlaylistCompactLayout.Details(view);
         }
         public static void EnsureUserDetailActions(PlaylistView view)

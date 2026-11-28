@@ -32,6 +32,7 @@ namespace aki_lua87.AVEC.SimpleScreen
         [Min(0)] public float hideDelay = .5f;
         [Min(0)] public float fadeDuration = .5f;
         private bool hovered;
+        private bool playlistHovered;
         private float exitedAt = -1f;
         private bool seeking;
         private bool refreshing;
@@ -44,24 +45,48 @@ namespace aki_lua87.AVEC.SimpleScreen
             _Refresh(); SetVisible(false);
             SendCustomEventDelayedSeconds(nameof(_Poll), .2f);
         }
-        public void _PointerEnter() { if (NetworkCalling.InNetworkCall) return; hovered = true; exitedAt = -1f; _Refresh(); SetVisible(true); }
+        public void _PointerEnter()
+        {
+            if (NetworkCalling.InNetworkCall) return;
+            hovered = true;
+            ShowControls();
+        }
         public void _PointerExit()
         {
             if (NetworkCalling.InNetworkCall) return;
             hovered = false;
-            if (PlaylistOpen()) return;
-            BeginHide();
+            if (!playlistHovered) BeginHide();
+        }
+        public void _PlaylistPointerEnter()
+        {
+            if (NetworkCalling.InNetworkCall || !PlaylistOpen()) return;
+            playlistHovered = true;
+            ShowControls();
+        }
+        public void _PlaylistPointerExit()
+        {
+            if (NetworkCalling.InNetworkCall) return;
+            playlistHovered = false;
+            if (!hovered) BeginHide();
+        }
+        private void ShowControls()
+        {
+            exitedAt = -1f;
+            _Refresh();
+            SetVisible(true);
+            if (PlaylistOpen()) playlistPanel.alpha = 1f;
         }
         private void BeginHide()
         {
             exitedAt = Time.unscaledTime;
-            if (panel != null) { panel.interactable = false; panel.blocksRaycasts = false; }
+            if (panel != null && !PlaylistOpen()) { panel.interactable = false; panel.blocksRaycasts = false; }
         }
         private void OnDisable() { hovered = false; exitedAt = -1f; SetPlaylistVisible(false); SetVisible(false); }
         private bool PlaylistOpen() { return playlistPanel != null && playlistPanel.interactable; }
         private void SetPlaylistVisible(bool visible)
         {
             if (playlistPanel == null) return;
+            if (!visible) playlistHovered = false;
             playlistPanel.alpha = visible ? 1f : 0f;
             playlistPanel.interactable = visible;
             playlistPanel.blocksRaycasts = visible;
@@ -71,9 +96,8 @@ namespace aki_lua87.AVEC.SimpleScreen
         {
             if (NetworkCalling.InNetworkCall || playlistPanel == null) return;
             if (PlaylistOpen()) { _ClosePlaylist(); return; }
-            exitedAt = -1f;
             SetPlaylistVisible(true);
-            SetVisible(true);
+            ShowControls();
         }
         public void _ClosePlaylist()
         {
@@ -83,11 +107,16 @@ namespace aki_lua87.AVEC.SimpleScreen
         }
         private void Update()
         {
-            if (hovered || exitedAt < 0f || panel == null) return;
+            if (hovered || playlistHovered || exitedAt < 0f || panel == null) return;
             float elapsed = Time.unscaledTime - exitedAt - Mathf.Max(0f, hideDelay);
             if (elapsed < 0f) return;
-            panel.alpha = fadeDuration <= 0f ? 0f : Mathf.Clamp01(1f - elapsed / fadeDuration);
-            if (panel.alpha <= 0f) exitedAt = -1f;
+            float alpha = fadeDuration <= 0f ? 0f : Mathf.Clamp01(1f - elapsed / fadeDuration);
+            panel.alpha = alpha;
+            if (PlaylistOpen()) playlistPanel.alpha = alpha;
+            if (alpha > 0f) return;
+            SetPlaylistVisible(false);
+            SetVisible(false);
+            exitedAt = -1f;
         }
         public void _BeginDrag() { if (!NetworkCalling.InNetworkCall) _Refresh(); }
         public void _EndDrag() { if (!NetworkCalling.InNetworkCall) _Refresh(); }
@@ -200,7 +229,7 @@ namespace aki_lua87.AVEC.SimpleScreen
         public void _Poll()
         {
             if (NetworkCalling.InNetworkCall) return;
-            if (hovered || PlaylistOpen()) _Refresh();
+            if (hovered || playlistHovered) _Refresh();
             SendCustomEventDelayedSeconds(nameof(_Poll), .2f);
         }
     }

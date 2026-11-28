@@ -418,6 +418,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             }
             var hint = panel.Find("Copy hint"); if (hint != null) hint.gameObject.SetActive(false);
             var play = panel.Find("Play video") as RectTransform; Place(play, 24, 202, (width - 60) / 2, 46); Skin(play?.GetComponent<Image>(), accent); Caption(play, "▶ 今すぐ再生", 14, background); v.detailPlayButton = play;
+            PlaylistAppearance.ApplyDetailPlayTheme(v.GetComponent<PlaylistSetup>());
             var queue = panel.Find("Queue video") as RectTransform; Place(queue, 36 + (width - 60) / 2, 202, (width - 60) / 2, 46); Skin(queue?.GetComponent<Image>(), new Color(text.r, text.g, text.b, .06f)); Caption(queue, "＋ キューへ追加", 14, text);
             var barImage = Image(panel, "Detail scrollbar", Color.clear); barImage.raycastTarget = true; Place(barImage.rectTransform, width - 8, 0, 6, height - 62);
             var bar = barImage.GetComponent<Scrollbar>(); if (bar == null) bar = Undo.AddComponent<Scrollbar>(barImage.gameObject);

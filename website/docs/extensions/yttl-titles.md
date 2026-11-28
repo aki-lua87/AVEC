@@ -20,7 +20,7 @@ VizVid付属の **YTTL Manager** が必要です。YTTL本体は同梱しませ�
 1. AVEC-Coreと、再生に使うプレイヤー用Connectorを導入します。
 2. VizVid同梱YTTLが使える環境に`AVEC-Extension-YttlTitles`を追加します。
 3. シーンへVizVid付属の **YTTL Manager.prefab** を配置します。
-4. プレイリスト設定の **YTTLタイトル取得（拡張）** でManagerを指定します。シーン内に1個だけなら **シーン内のYTTLを接続** も使えます。
+4. 保存リストが有効でYTTLが未接続の場合は、プレイリスト設定のInspectorを開きます。同じシーンにManagerが1つだけあれば自動接続されます。複数ある場合は **YTTLタイトル取得（拡張）** で指定します。
 5. 既存設定の確認・更新には **YTTL接続を適用** を使います。UI全体の再生成は不要です。
 
 VizVidのプレイヤーを配置しただけでは、編集時にManagerが有効化していない場合があります。

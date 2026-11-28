@@ -12,6 +12,7 @@ namespace aki_lua87.AVEC.Editor
         public Action<UnityEngine.Object> Open;
         public Action<Component> Bake;
         public Action<Component> Configure;
+        public Action<Component> AutoConnect;
         public Action<Component> DrawInspector;
     }
     public static class FeatureExtensionRegistry
@@ -35,6 +36,10 @@ namespace aki_lua87.AVEC.Editor
         public static void Configure(string feature, Component setup)
         {
             foreach (var extension in entries.Values.Where(e => e.Feature == feature).OrderBy(e => e.Id)) extension.Configure?.Invoke(setup);
+        }
+        public static void AutoConnect(string feature, Component setup)
+        {
+            foreach (var extension in entries.Values.Where(e => e.Feature == feature).OrderBy(e => e.Id)) extension.AutoConnect?.Invoke(setup);
         }
         public static void DrawInspector(string feature, Component setup)
         {
