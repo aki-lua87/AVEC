@@ -7,8 +7,10 @@ using VRC.SDK3.UdonNetworkCalling;
 namespace aki_lua87.CommonVideoPlaylist
 {
     // Shared playback history, synced separately from PlaylistAdapter so that cursor, mode and
-    // queue changes do not resend the whole history. Lives on the adapter's GameObject, so it has
-    // the same owner; only the adapter writes it.
+    // queue changes do not resend the whole history. Lives on a child GameObject of the adapter:
+    // adding a synced behaviour to an object whose network ID is already recorded in the scene
+    // descriptor makes the SDK refuse the upload (IncompatibleTypes), while a new object just gets
+    // a new ID. Only the adapter's owner writes it, taking ownership of this object first.
     [UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
     public class PlaylistHistorySync : UdonSharpBehaviour
     {
@@ -26,7 +28,12 @@ namespace aki_lua87.CommonVideoPlaylist
 
         public void _Send(VRCUrl[] urls, string[] titles, string[] copyUrls, string[] submitters, int revision)
         {
-            if (NetworkCalling.InNetworkCall || !Networking.IsOwner(gameObject)) return;
+            if (NetworkCalling.InNetworkCall) return;
+            var player = Networking.LocalPlayer;
+            if (!Utilities.IsValid(player)) return;
+            // SetOwner is locally immediate; the adapter's owner is the only writer.
+            if (!Networking.IsOwner(gameObject)) Networking.SetOwner(player, gameObject);
+            if (!Networking.IsOwner(gameObject)) return;
             syncedUrls = (VRCUrl[])urls.Clone(); syncedTitles = (string[])titles.Clone();
             syncedCopyUrls = (string[])copyUrls.Clone(); syncedSubmitters = (string[])submitters.Clone();
             syncedRevision = revision;

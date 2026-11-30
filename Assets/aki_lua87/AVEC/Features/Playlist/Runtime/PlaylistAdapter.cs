@@ -21,8 +21,8 @@ namespace aki_lua87.CommonVideoPlaylist
     {
         // Persisted editor wiring; all UIs for this player share one cursor.
         [HideInInspector] public PlaylistView[] views = new PlaylistView[0];
-        // Persisted editor wiring. Null in scenes that have not been reconnected since it was added;
-        // history is then sent with the cursor as before.
+        // Persisted editor wiring, on a child GameObject (see PlaylistHistorySync). Null in scenes that
+        // have not been reconnected since it was added; history is then sent with the cursor as before.
         [HideInInspector] public PlaylistHistorySync historySync;
         // Runtime-only snapshot shared by all views. Native controls are sampled once per player.
         [System.NonSerialized] public bool localAvailable;
