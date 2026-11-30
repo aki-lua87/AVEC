@@ -10,6 +10,8 @@ namespace aki_lua87.CommonVideoPlaylist
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class PlaylistTabletTouch : UdonSharpBehaviour
     {
+        private const float MinimumButtonDragDistance = .010f;
+
         public RectTransform surface;
         public VRC.SDK3.Components.VRCPickup pickup;
         public bool enableTouch = true;
@@ -26,6 +28,7 @@ namespace aki_lua87.CommonVideoPlaylist
         private bool[] armed = new bool[2];
         private bool[] pressed = new bool[2];
         private bool[] dragging = new bool[2];
+        private float[] dragThresholds = new float[2];
         private Vector3[] starts = new Vector3[2];
         private Vector3[] previous = new Vector3[2];
         private Selectable[] controls = new Selectable[2];
@@ -109,13 +112,16 @@ namespace aki_lua87.CommonVideoPlaylist
                 controls[hand] = hit == null ? null : hit.GetComponentInParent<Selectable>();
                 scrolls[hand] = hit == null ? null : hit.GetComponentInParent<ScrollRect>();
                 if (controls[hand] != null && !controls[hand].IsInteractable()) controls[hand] = null;
+                // Give buttons room for fingertip drift while keeping the usual scroll threshold elsewhere.
+                dragThresholds[hand] = controls[hand] != null && controls[hand].GetComponent<Button>() != null
+                    ? Mathf.Max(dragDistance, MinimumButtonDragDistance) : dragDistance;
                 if (scrolls[hand] != null) scrolls[hand].StopMovement();
                 if (controls[hand] != null || scrolls[hand] != null)
                     localPlayer.PlayHapticEventInHand(hand == 0 ? VRC_Pickup.PickupHand.Left : VRC_Pickup.PickupHand.Right, .025f, .25f, .5f);
             }
             // Include the release sample so a fast final movement still cancels a tap.
             Vector3 movement = point - starts[hand]; movement.z = 0;
-            if (surface.TransformVector(movement).magnitude > dragDistance) dragging[hand] = true;
+            if (surface.TransformVector(movement).magnitude > dragThresholds[hand]) dragging[hand] = true;
             if (depth < -releaseDistance)
             {
                 if (!dragging[hand] && controls[hand] != null && controls[hand].IsInteractable())
