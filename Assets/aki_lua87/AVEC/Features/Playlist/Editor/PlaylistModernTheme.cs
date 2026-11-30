@@ -12,6 +12,9 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             var theme = setup.theme;
             ApplyViewColors(view, theme);
 
+            foreach (var row in view.historyRows)
+                if (row != null) RepairHistoryHover(row.GetComponent<Button>(), theme);
+
             var play = PlaylistAppearance.FindDetailPlay(view);
             var rowColors = RowColors(view, theme);
             foreach (var graphic in view.GetComponentsInChildren<Graphic>(true))
@@ -42,6 +45,22 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 ApplyImage(setup.view, setup.theme, image);
             var button = toggle.GetComponent<Button>();
             if (button != null) ApplyButton(setup.theme, button);
+        }
+
+        internal static bool RepairHistoryHover(Button button, PlaylistTheme theme)
+        {
+            if (button == null || button.transition != Selectable.Transition.ColorTint ||
+                PlaylistThemeGraphics.IsIgnored(button)) return false;
+            var hover = button.transform.Find("Row hover")?.GetComponent<Image>();
+            if (hover == null || PlaylistThemeGraphics.IsIgnored(hover) ||
+                (button.targetGraphic != null && button.targetGraphic.gameObject != button.gameObject)) return false;
+
+            // A history row whose button targets the root leaves this white overlay untinted.
+            PlaylistUndo.RecordObject(button, "Restore history row hover");
+            button.targetGraphic = hover;
+            ApplyButton(theme, button);
+            PlaylistConnections.Save(button);
+            return true;
         }
 
         static void ApplyButton(PlaylistTheme theme, Button button)

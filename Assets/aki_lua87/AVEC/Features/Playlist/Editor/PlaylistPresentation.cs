@@ -152,7 +152,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 if (history) {
                     if (oldButton != null) { oldButton.gameObject.SetActive(false); PlaylistConnections.Save(oldButton.gameObject); }
                     if (button == null) button = Undo.AddComponent<Button>(row);
-                    button.targetGraphic = row.GetComponent<Image>();
+                    if (button.targetGraphic == null) button.targetGraphic = row.GetComponent<Image>();
                 }
                 if (button != null) {
                     var click = button.GetComponent<PlaylistButton>();
