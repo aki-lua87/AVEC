@@ -122,7 +122,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             SetRow(setup.tabTemplate, 44, 20); SetRow(setup.videoTemplate, 58, 22);
             foreach (var image in new[] { view.queueTabImage, view.historyTabImage, view.userTabImage }) if (image != null) SetRow(image.gameObject, 44, 20);
             foreach (var image in view.tabImages) if (image != null) SetRow(image.gameObject, 44, 20);
-            foreach (var image in view.videoImages) if (image != null) SetRow(image.gameObject, 58, 22);
+            foreach (var image in PlaylistRowPool.Rows(view)) SetRow(image.gameObject, 58, 22);
             foreach (var rows in new[] { view.queueRows, view.historyRows, view.userRows }) foreach (var row in rows) SetRow(row, 58, 22);
             RefreshDescriptionAndScrollbars(view);
             PlaylistQueueUI.RefreshHistoryTitleBounds(view);

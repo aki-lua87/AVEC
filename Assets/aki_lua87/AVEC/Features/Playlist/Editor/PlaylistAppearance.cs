@@ -173,7 +173,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 if (play != null && image.transform.IsChildOf(play)) continue;
                 string name=image.name;
                 bool selected = image.color == oldSelected && (System.Array.IndexOf(view.tabImages, image) >= 0 ||
-                    System.Array.IndexOf(view.videoImages, image) >= 0 || image == view.queueTabImage || image == view.historyTabImage || image == view.userTabImage);
+                    System.Array.IndexOf(view.videoImages, image) >= 0 || System.Array.IndexOf(view.videoPoolRows, image) >= 0 || image == view.queueTabImage || image == view.historyTabImage || image == view.userTabImage);
                 if (PlaylistThemeGraphics.IsViewport(image)) continue;
                 Color color;
                 if(image==view.nowPlayingProgress)color=theme.accent;

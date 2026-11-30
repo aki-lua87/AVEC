@@ -23,6 +23,7 @@ YTTLの内部構成・旧ファイルの整理手順は[拡張のREADME](Assets/
 - **`ConnectorDefinition.DisplayName`**：`PlaylistSetup.playerKind`に保存されます。変えると既存シーンが接続の修復対象になります。
 - **`Connectors/Shared`**：KineL V3以外の各Connectorパッケージに同梱されます。プレイヤー別の処理はここに置き、旧Connectorが呼ぶ`int kind`の入口を残します。
 - **ネットワークIDを持つオブジェクト**：アップロード済みのシーンは、オブジェクトごとに同期コンポーネントの構成を記録しています。既存のオブジェクトに同期するUdonBehaviourを追加・削除するとアップロードが止まるため、新しい同期処理は子オブジェクトに置きます（例：`PlaylistHistorySync`）。
+- **動画行の再利用**：動画一覧は`videoPoolRows`の十数行を実行時に割り当て直します（`PlaylistRowPool`）。未移行のシーンのため、`videoImages`・`videoLabels`と1動画1行の処理は残します。行を削除する時は`PlaylistRowPool.ForgetNetworkIds`でシーンのNetwork ID記録も消します。削除したオブジェクトの記録が残ると、SDKのアップロード処理が`InvalidObject`で止まります。
 - **パッケージの組み合わせ**：ConnectorとExtensionは、同じリリースのCoreで使う前提です。Coreへ追加したクラスに別パッケージから依存させる時は、公開サイトの更新手順の注意と合わせます。
 
 ## 配布パッケージを作る

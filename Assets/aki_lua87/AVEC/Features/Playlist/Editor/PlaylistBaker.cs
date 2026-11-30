@@ -45,9 +45,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 return Equal(descriptions, view.tabDescriptions) && Equal(names, view.tabNames) && Equal(random, view.randomTabs) &&
                     Equal(tabs, view.videoTabs) && Equal(titles, view.titles) && Equal(indices, view.dynamicTitleIndices) &&
                     EqualUrls(urls, view.urls) && EqualUrls(sources, view.titleSourceUrls) &&
-                    view.tabImages != null && view.tabImages.Length == names.Count &&
-                    view.videoImages != null && view.videoImages.Length == titles.Count &&
-                    view.videoLabels != null && view.videoLabels.Length == titles.Count;
+                    view.tabImages != null && view.tabImages.Length == names.Count;
             }
         }
         static bool Equal<T>(List<T> expected, T[] actual) => actual != null && expected.SequenceEqual(actual);
@@ -59,8 +57,8 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
         {
             if (setup.view == null || setup.tabContent == null || setup.videoContent == null)
                 throw new InvalidOperationException("Playlist UI references are missing: " + setup.name);
+            // Video rows are a reusable pool that PlaylistRowPool repairs; only tabs map one row per entry.
             ValidateRows(setup.view.tabImages, setup.tabContent);
-            ValidateRows(setup.view.videoImages, setup.videoContent);
         }
         static void ValidateRows(Image[] rows, Transform parent)
         {
@@ -110,11 +108,10 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
         }
         static void TrimRows(List<Image> rows, int count)
         {
-            for (int i = rows.Count - 1; i >= count; i--)
-            {
-                PlaylistUndo.DestroyObjectImmediate(rows[i].gameObject);
-                rows.RemoveAt(i);
-            }
+            if (rows.Count <= count) return;
+            PlaylistRowPool.RemoveGenerated(rows.Skip(count).Select(row => row.gameObject).ToList(), out _, out int hidden);
+            if (hidden > 0) Debug.LogWarning("[CVP] Prefabに含まれるタブ行" + hidden + "個は削除できないため非表示にしました。");
+            rows.RemoveRange(count, rows.Count - count);
         }
         public static void ApplyData(PlaylistSetup setup, bool recordUndo = true)
         {
@@ -126,22 +123,21 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             PlaylistVirtualization.Ensure(setup.view);
             var data = new Data(setup.data); var view = setup.view;
             PlaylistQueueUI.HideLegacyRowButtons(view);
-            if (data.Matches(view)) return;
+            if (data.Matches(view))
+            {
+                // Also migrates older per-entry rows and follows list height changes.
+                if (PlaylistRowPool.Ensure(setup)) RefreshRowBindings(setup);
+                return;
+            }
             RecordUdon(view);
             var tabRows = new List<Image>(view.tabImages ?? new Image[0]);
-            var videoRows = new List<Image>(view.videoImages ?? new Image[0]);
-            bool structureChanged = tabRows.Count != data.names.Count || videoRows.Count != data.titles.Count;
+            bool structureChanged = tabRows.Count != data.names.Count;
             bool sidebarChanged = tabRows.Count != data.names.Count || !Equal(data.names, view.tabNames) ||
                 !EqualUrls(data.sources, view.titleSourceUrls);
-            int selected = tabRows.FindIndex(row => row.color == view.selectedColor);
-            if (selected < 0) selected = 0;
-            selected = Mathf.Min(selected, data.names.Count - 1);
-            int oldTabCount = tabRows.Count, oldVideoCount = videoRows.Count;
-            TrimRows(tabRows, data.names.Count); TrimRows(videoRows, data.titles.Count);
+            int oldTabCount = tabRows.Count;
+            TrimRows(tabRows, data.names.Count);
             while (tabRows.Count < data.names.Count)
                 tabRows.Add(AddDataRow(setup, tabRows, data.names[tabRows.Count], tabRows.Count, true));
-            while (videoRows.Count < data.titles.Count)
-                videoRows.Add(AddDataRow(setup, videoRows, data.titles[videoRows.Count], videoRows.Count, false));
             for (int i = 0; i < tabRows.Count; i++)
             {
                 SetLabel(tabRows[i].GetComponentInChildren<Text>(true), data.names[i]);
@@ -150,27 +146,14 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                     (view.titleSourceUrls[i]?.Get() ?? "") != data.sources[i].Get())
                     PlaylistTabIcons.Ensure(setup, tabRows[i], VRCUrl.IsNullOrEmpty(data.sources[i]) ? "tab-static" : "tab-dynamic");
             }
-            var labels = new List<Text>(); var progress = new List<Image>();
-            for (int i = 0; i < videoRows.Count; i++)
-            {
-                var row = videoRows[i]; var label = row.GetComponentInChildren<Text>(true);
-                SetLabel(label, data.titles[i]); labels.Add(label);
-                if (i >= oldVideoCount || view.videoTabs == null || i >= view.videoTabs.Length || view.videoTabs[i] != data.tabs[i])
-                {
-                    PlaylistUndo.RecordObject(row.gameObject, "Update playlist row visibility");
-                    row.gameObject.SetActive(data.tabs[i] == selected);
-                    PlaylistConnections.Save(row.gameObject);
-                }
-                progress.Add(PlaylistEnhancements.Progress(row.transform, view));
-            }
             view.tabDescriptions = data.descriptions.ToArray();
             view.tabNames = data.names.ToArray(); view.randomTabs = data.random.ToArray();
             view.titles = data.titles.ToArray(); view.urls = data.urls.ToArray(); view.videoTabs = data.tabs.ToArray();
             view.titleSourceUrls = data.sources.ToArray(); view.dynamicTitleIndices = data.indices.ToArray();
-            view.tabImages = tabRows.ToArray(); view.videoImages = videoRows.ToArray(); view.videoLabels = labels.ToArray();
-            view.videoProgress = progress.ToArray();
+            view.tabImages = tabRows.ToArray();
             if (sidebarChanged) PlaylistSidebarPresentation.RefreshEntries(view);
-            PlaylistVirtualization.Ensure(view);
+            // Pool size follows the largest tab, so data changes can add or remove rows.
+            if (PlaylistRowPool.Ensure(setup)) structureChanged = true;
             if (structureChanged)
             {
                 view.queueAddButtons = setup.GetComponentsInChildren<PlaylistButton>(true).Where(b => b.enqueue).Select(b => b.gameObject).ToArray();
@@ -181,12 +164,13 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 if (extension != null) RecordUdon(extension);
             aki_lua87.AVEC.Editor.FeatureExtensionRegistry.Bake("Playlist", setup);
             PlaylistConnections.Save(view);
-            if (structureChanged)
-            {
-                var touch = setup.GetComponentInParent<PlaylistTabletTouch>();
-                if (touch != null) RecordUdon(touch);
-                PlaylistTabletBuilder.RefreshBindings(setup);
-            }
+            if (structureChanged) RefreshRowBindings(setup);
+        }
+        static void RefreshRowBindings(PlaylistSetup setup)
+        {
+            var touch = setup.GetComponentInParent<PlaylistTabletTouch>();
+            if (touch != null) RecordUdon(touch);
+            PlaylistTabletBuilder.RefreshBindings(setup);
         }
         public static void Bake(PlaylistSetup setup)
         {
@@ -196,8 +180,8 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             PlaylistFactory.EnsurePlaybackModeButton(setup);
             Clear(setup.tabContent); Clear(setup.videoContent);
             var names = new List<string>(); var descriptions = new List<string>(); var tabs = new List<int>(); var titles = new List<string>(); var urls = new List<VRCUrl>();
-            var tabImages = new List<Image>(); var videoImages = new List<Image>();
-            var titleSources = new List<VRCUrl>(); var titleIndices = new List<int>(); var labels = new List<Text>();
+            var tabImages = new List<Image>();
+            var titleSources = new List<VRCUrl>(); var titleIndices = new List<int>();
             var randomTabs = new List<bool>();
             if (setup.data != null && setup.data.tabs != null)
                 for (int i = 0; i < setup.data.tabs.Length; i++)
@@ -211,17 +195,8 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                     if (tab?.videos == null) continue;
                     foreach (var entry in tab.videos)
                     {
-                        int index = urls.Count;
-                        string title = entry?.title ?? "Untitled";
-                        string url = entry?.url?.Trim() ?? "";
-                        tabs.Add(i); titles.Add(title); urls.Add(new VRCUrl(url));
+                        tabs.Add(i); titles.Add(entry?.title ?? "Untitled"); urls.Add(new VRCUrl(entry?.url?.Trim() ?? ""));
                         titleIndices.Add(entry == null ? -1 : entry.dynamicTitleIndex);
-                        var row = Row(setup, setup.videoTemplate, setup.videoContent, title, index, false);
-                        row.gameObject.SetActive(i == 0);
-                        videoImages.Add(row);
-                        var label = row.GetComponentInChildren<Text>(true);
-                        label.supportRichText = false;
-                        labels.Add(label);
                     }
                 }
             var view = setup.view;
@@ -229,9 +204,11 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             view.tabDescriptions = descriptions.ToArray();
             view.tabNames = names.ToArray(); view.videoTabs = tabs.ToArray(); view.titles = titles.ToArray(); view.urls = urls.ToArray();
             view.randomTabs = randomTabs.ToArray();
-            view.tabImages = tabImages.ToArray(); view.videoImages = videoImages.ToArray();
-            view.titleSourceUrls = titleSources.ToArray(); view.dynamicTitleIndices = titleIndices.ToArray(); view.videoLabels = labels.ToArray();
+            view.tabImages = tabImages.ToArray(); view.videoImages = new Image[0]; view.videoLabels = new Text[0];
+            view.videoPoolRows = new Image[0]; view.videoPoolLabels = new Text[0]; view.videoPoolButtons = new PlaylistButton[0];
+            view.titleSourceUrls = titleSources.ToArray(); view.dynamicTitleIndices = titleIndices.ToArray();
             PlaylistVirtualization.Ensure(view);
+            PlaylistRowPool.Ensure(setup);
             PlaylistEnhancements.Apply(setup);
             PlaylistPresentation.Apply(setup);
             PlaylistQueueUI.RefreshLongTitleClipping(view);
@@ -270,13 +247,17 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
         }
         static void Clear(Transform content)
         {
-            for (int i = content.childCount - 1; i >= 0; i--) {
-                if (content.GetChild(i).name == "Queue toggle" || content.GetChild(i).name == "History toggle" || content.GetChild(i).name == "User list toggle") continue;
-                if (PlaylistSidebarPresentation.IsSectionDecoration(content.GetChild(i))) continue;
-                PlaylistUndo.DestroyObjectImmediate(content.GetChild(i).gameObject);
+            var doomed = new List<GameObject>();
+            foreach (Transform child in content)
+            {
+                if (child.name == "Queue toggle" || child.name == "History toggle" || child.name == "User list toggle") continue;
+                if (PlaylistSidebarPresentation.IsSectionDecoration(child)) continue;
+                doomed.Add(child.gameObject);
             }
+            PlaylistRowPool.RemoveGenerated(doomed, out _, out int hidden);
+            if (hidden > 0) Debug.LogWarning("[CVP] " + content.name + ": Prefabに含まれる行" + hidden + "個は削除できないため非表示にしました。", content);
         }
-        static Image Row(PlaylistSetup setup, GameObject template, Transform parent, string label, int index, bool tab)
+        internal static Image Row(PlaylistSetup setup, GameObject template, Transform parent, string label, int index, bool tab)
         {
             var row = UnityEngine.Object.Instantiate(template, parent, false);
             row.name = (tab ? "Tab " : "Video ") + index;

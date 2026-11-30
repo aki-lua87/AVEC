@@ -27,7 +27,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
 
         public static void RefreshLongTitleClipping(PlaylistView view)
         {
-            foreach (var label in view.videoLabels) if (label != null) ClipTitle(label, "Video title viewport");
+            foreach (var label in PlaylistRowPool.Labels(view)) ClipTitle(label, "Video title viewport");
             foreach (var label in view.historyLabels) if (label != null) ClipTitle(label, "History title viewport");
             RefreshHistoryTitleBounds(view);
         }
@@ -409,7 +409,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
         public static void EnsureRequestedPresentation(PlaylistView view)
         {
             EnsureHistoryUrlPanel(view);
-            foreach (var labels in new[] { view.videoLabels, view.historyLabels, view.userLabels, view.queueLabels })
+            foreach (var labels in new[] { view.videoLabels, view.videoPoolLabels, view.historyLabels, view.userLabels, view.queueLabels })
                 foreach (var label in labels) if (label != null) FitTitle(label, 9, Mathf.Max(9, label.fontSize));
             HideLegacyRowButtons(view);
             if (view.descriptionLabel == null && view.heading != null)
