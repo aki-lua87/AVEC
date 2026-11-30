@@ -104,13 +104,14 @@ namespace aki_lua87.CommonAssets.Editor
                             throw new InvalidOperationException("配布Prefabに生成済み動画行が残っています: " + path + "/" + t.name);
                     foreach (var t in setup.tabContent.Cast<Transform>())
                         if (t.gameObject != setup.tabTemplate && t.gameObject != v.queueTabImage?.gameObject &&
-                            t.gameObject != v.historyTabImage?.gameObject && t.gameObject != v.userTabImage?.gameObject)
+                            t.gameObject != v.historyTabImage?.gameObject && t.gameObject != v.userTabImage?.gameObject &&
+                            !aki_lua87.CommonVideoPlaylist.Editor.PlaylistSidebarPresentation.IsSectionDecoration(t))
                             throw new InvalidOperationException("配布Prefabに生成済みタブが残っています: " + path + "/" + t.name);
                     if (setup.GetComponentsInChildren<Transform>(true).Any(t => t.name == "Add to queue") ||
                         setup.GetComponentsInChildren<PlaylistButton>(true).Any(b => b.enqueue) || v.queueAddButtons.Length != 0)
                         throw new InvalidOperationException("旧キュー追加ボタンが残っています: " + path);
                     if (v.GetComponents<aki_lua87.AVEC.FeatureExtensionBehaviour>().Length != 0 || v.extensions.Length != 0)
-                        throw new InvalidOperationException("空の配布Prefabに不要な任意拡張が残っています: " + path);
+                        throw new InvalidOperationException("空の配布Prefabに不要な拡張が残っています: " + path);
                     if ((setup.enableQueue && (v.queueRows.Length != 32 || v.queueLabels.Length != 32)) ||
                         (setup.enableHistory && (v.historyRows.Length != 32 || v.historyLabels.Length != 32)) ||
                         (setup.enableUserList && (v.userRows.Length != 32 || v.userLabels.Length != 32)))

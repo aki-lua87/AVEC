@@ -55,7 +55,8 @@ namespace aki_lua87.CommonAssets.Editor
             var paths = CommonAssetsReleaseBuilder.CollectPaths(index);
             var dependencies = AssetDatabase.GetDependencies(paths, true).Where(p => !AssetDatabase.IsValidFolder(p)).ToArray();
             return Fingerprint(dependencies.Concat(dependencies.Select(p => p + ".meta")).Concat(new[] {
-                "README.md", "Assets/aki_lua87/Editor/CommonAssetsReleaseBuilder.cs",
+                CommonAssetsReleaseBuilder.LicensePath, CommonAssetsReleaseBuilder.ThirdPartyNoticesPath,
+                "Assets/aki_lua87/Editor/CommonAssetsReleaseBuilder.cs",
                 "Assets/aki_lua87/Editor/CommonAssetsReleaseValidation.cs", "Assets/aki_lua87/Editor/CommonAssetsReleasePreparation.cs"
             }));
         }

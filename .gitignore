@@ -80,6 +80,9 @@ crashlytics-build.properties
 !/Assets/aki_lua87/
 !/Assets/aki_lua87.meta
 /Assets/aki_lua87/*
+# Local demo scenes and supporting assets.
+/Assets/aki_lua87/Demo/
+/Assets/aki_lua87/Demo.meta
 !/Assets/aki_lua87/AVEC/
 !/Assets/aki_lua87/AVEC.meta
 !/Assets/aki_lua87/Documentation/

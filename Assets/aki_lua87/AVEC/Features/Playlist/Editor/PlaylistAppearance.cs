@@ -9,7 +9,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
 {
     public static class PlaylistAppearance
     {
-        public const string ThemePath = PlaylistFactory.Root + "/Samples/Themes/DefaultTheme.asset";
+        public const string ThemePath = PlaylistFactory.Root + "/Samples/Themes/DarkMono.asset";
         public static PlaylistTheme DefaultTheme()
         {
             var theme = AssetDatabase.LoadAssetAtPath<PlaylistTheme>(ThemePath);
@@ -41,6 +41,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             foreach(var scroll in root.GetComponentsInChildren<ScrollRect>(true)) { scroll.verticalScrollbarVisibility=ScrollRect.ScrollbarVisibility.AutoHideAndExpandViewport;scroll.verticalScrollbarSpacing=4;PlaylistConnections.Save(scroll); }
             EnsureControls(setup);
             Position(root,"Playback mode",824,18,52,42);
+            PlaylistReleaseVersion.AlignWithBrand(setup.view);
             foreach (var text in root.GetComponentsInChildren<Text>(true))
             {
                 var font = AssetDatabase.LoadAssetAtPath<Font>(aki_lua87.AVEC.Editor.PackageLayout.Core + "/Fonts/ZenMaruGothic-Regular.ttf");
@@ -202,64 +203,150 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
         static void Position(Transform root,string name,float x,float y,float w,float h) { var t=root.Find(name); if(t!=null) Place(t.GetComponent<RectTransform>(),x,y,w,h); }
         public static void ApplyTheme(PlaylistSetup setup)
         {
-            var theme = setup.theme; if (theme == null) return;
+            if (setup == null || setup.theme == null || setup.view == null) return;
+            var theme = setup.theme;
             var view = setup.view;
+            if (view.modernPresentation) { PlaylistModernTheme.Apply(setup); return; }
             Color oldSelected = view.selectedColor;
-            PlaylistUndo.RecordObject(setup.view,"Apply playlist theme");
-            setup.view.normalColor=theme.button; setup.view.selectedColor=theme.selected; setup.view.accentColor=theme.accent;setup.view.iconColor=theme.text;
+            if (view.normalColor != theme.button || view.selectedColor != theme.selected ||
+                view.accentColor != theme.accent || view.iconColor != theme.text)
+            {
+                PlaylistUndo.RecordObject(view, "Apply playlist theme");
+                view.normalColor = theme.button;
+                view.selectedColor = theme.selected;
+                view.accentColor = theme.accent;
+                view.iconColor = theme.text;
+                PlaylistConnections.Save(view);
+            }
+            var play = FindDetailPlay(view);
             foreach (var image in setup.GetComponentsInChildren<Image>(true))
             {
                 if (view.controlTip != null && image.transform.IsChildOf(view.controlTip)) continue;
-                PlaylistUndo.RecordObject(image,"Apply playlist theme");
+                if (play != null && image.transform.IsChildOf(play)) continue;
                 string name=image.name;
                 bool selected = image.color == oldSelected && (System.Array.IndexOf(view.tabImages, image) >= 0 ||
                     System.Array.IndexOf(view.videoImages, image) >= 0 || image == view.queueTabImage || image == view.historyTabImage || image == view.userTabImage);
                 if (PlaylistThemeGraphics.IsViewport(image)) continue;
-                if(name=="Background")image.color=theme.background;
-                else if(name=="List picker")image.color=theme.selected;
-                else if(name=="Accent"||name=="Handle"||name=="Volume fill"||name=="Playback progress")image.color=theme.accent;
-                else if(name=="Divider"||name=="Track")image.color=theme.surface;
-                else if(image.gameObject==view.historyUrlPanel||name=="Scrollbar"||name=="List scrollbar"||name=="Tabs"||name=="Videos"||name=="Volume rail"||name=="Queue panel"||name=="History panel"||name=="User list panel"||name=="Add video form"||name=="Add user video form")image.color=theme.surface;
-                else if(PlaylistThemeGraphics.IsForeground(view,image))image.color=theme.text;
-                else image.color=selected?theme.selected:theme.button;
-                PlaylistConnections.Save(image);
+                Color color;
+                if(image==view.nowPlayingProgress)color=theme.accent;
+                else if(view.nowPlayingProgressTrack!=null&&image.gameObject==view.nowPlayingProgressTrack)color=new Color(theme.text.r,theme.text.g,theme.text.b,.04f);
+                else if(name=="Background")color=theme.background;
+                else if(name=="List picker")color=theme.selected;
+                else if(name=="Accent"||name=="Handle"||name=="Volume fill"||name=="Playback progress")color=theme.accent;
+                else if(name=="Divider"||name=="Track")color=theme.surface;
+                else if(image.gameObject==view.historyUrlPanel||name=="Scrollbar"||name=="List scrollbar"||name=="Tabs"||name=="Videos"||name=="Volume rail"||name=="Queue panel"||name=="History panel"||name=="User list panel"||name=="Add video form"||name=="Add user video form")color=theme.surface;
+                else if(PlaylistThemeGraphics.IsForeground(view,image))color=theme.text;
+                else color=selected?theme.selected:theme.button;
+                PlaylistThemeGraphics.SetColor(image, color);
             }
-            foreach(var text in setup.GetComponentsInChildren<Text>(true)) { if(view.controlTip != null && text.transform.IsChildOf(view.controlTip)) continue; PlaylistUndo.RecordObject(text,"Apply playlist theme"); text.color=text==setup.view.status||text==setup.view.volumeLabel?theme.mutedText:theme.text;PlaylistConnections.Save(text); }
-            var colors=ColorBlock.defaultColorBlock; colors.normalColor=Color.white; colors.highlightedColor=theme.buttonHighlightTint; colors.pressedColor=theme.buttonPressedTint; colors.selectedColor=Color.white;
-            foreach(var button in setup.GetComponentsInChildren<Button>(true)) { PlaylistUndo.RecordObject(button,"Apply playlist theme"); button.colors=colors;PlaylistConnections.Save(button); }
-            PlaylistConnections.Save(setup.view);
-        }
-        // Repair only controls added after the original theme pass. Never move or rebuild UI.
-        public static void RefreshSupplementalTheme(PlaylistSetup setup)
-        {
-            if (setup == null || setup.theme == null || setup.view == null) return;
-            var view = setup.view;
-            var theme = setup.theme;
-            foreach (var image in setup.GetComponentsInChildren<Image>(true))
+            foreach (var text in setup.GetComponentsInChildren<Text>(true))
             {
-                bool details = view.historyUrlPanel != null && image.transform.IsChildOf(view.historyUrlPanel.transform);
-                bool remote = image.gameObject == view.remoteToggleButton;
-                if (!details && !remote) continue;
-                Color color = image.gameObject == view.historyUrlPanel ? theme.surface :
-                    PlaylistThemeGraphics.IsForeground(view, image) ? theme.text : theme.button;
-                if (image.color != color)
-                {
-                    PlaylistUndo.RecordObject(image, "Repair supplemental control theme");
-                    image.color = color;
-                    PlaylistConnections.Save(image);
-                }
+                if ((view.controlTip != null && text.transform.IsChildOf(view.controlTip)) ||
+                    (play != null && text.transform.IsChildOf(play))) continue;
+                PlaylistThemeGraphics.SetColor(text, text == view.status || text == view.volumeLabel ? theme.mutedText : theme.text);
             }
+            var colors=ColorBlock.defaultColorBlock; colors.normalColor=Color.white; colors.highlightedColor=theme.buttonHighlightTint; colors.pressedColor=theme.buttonPressedTint; colors.selectedColor=Color.white;
             foreach (var button in setup.GetComponentsInChildren<Button>(true))
             {
-                bool details = view.historyUrlPanel != null && button.transform.IsChildOf(view.historyUrlPanel.transform);
-                if (!details && button.gameObject != view.remoteToggleButton) continue;
+                if (play != null && button.transform.IsChildOf(play)) continue;
+                PlaylistThemeGraphics.SetButtonColors(button, colors);
+            }
+            ApplyDetailPlayTheme(setup);
+            PlaylistControlTips.ApplyColors(setup);
+        }
+
+        internal static RectTransform FindDetailPlay(PlaylistView view)
+        {
+            if (view == null || view.historyUrlPanel == null) return null;
+            return view.detailPlayButton != null ? view.detailPlayButton :
+                view.historyUrlPanel.transform.Find("Play video") as RectTransform;
+        }
+
+        public static void ApplyDetailPlayTheme(PlaylistSetup setup)
+        {
+            if (setup == null || setup.theme == null) return;
+            var play = FindDetailPlay(setup.view);
+            if (play == null) return;
+            var image = play.GetComponent<Image>();
+            var label = play.GetComponentInChildren<Text>(true);
+            if (image == null || label == null) return;
+
+            var theme = setup.theme;
+            Color accent = theme.accent;
+            var panelImage = setup.view.historyUrlPanel.GetComponent<Image>();
+            Color backing = panelImage == null ? theme.surface : panelImage.color;
+            backing = Color.Lerp(theme.background, backing, backing.a);
+            Color background = Color.Lerp(backing, accent, accent.a);
+            Color foreground = PlaylistThemeGraphics.ReadableText(theme.background, theme.text, background);
+            foreground.a = 1f;
+            PlaylistThemeGraphics.SetColor(image, accent);
+            PlaylistThemeGraphics.SetColor(label, foreground);
+
+            var button = play.GetComponent<Button>();
+            if (button == null || button.transition != Selectable.Transition.ColorTint || button.targetGraphic != image) return;
+            var colors = button.colors;
+            colors.normalColor = Color.white;
+            colors.colorMultiplier = 1f;
+            colors.highlightedColor = ReadableTint(theme.buttonHighlightTint, foreground, accent, backing);
+            colors.pressedColor = ReadableTint(theme.buttonPressedTint, foreground, accent, backing);
+            colors.selectedColor = Color.white;
+            PlaylistThemeGraphics.SetButtonColors(button, colors);
+        }
+
+        static Color ReadableTint(Color tint, Color foreground, Color accent, Color backing)
+        {
+            if (HasReadableTint(tint, foreground, accent, backing)) return tint;
+            // Keep as much of the theme's transition as the label can support.
+            float allowed = 0f;
+            float rejected = 1f;
+            for (int i = 0; i < 8; i++)
+            {
+                float strength = (allowed + rejected) * .5f;
+                if (HasReadableTint(Color.Lerp(Color.white, tint, strength), foreground, accent, backing))
+                    allowed = strength;
+                else
+                    rejected = strength;
+            }
+            return Color.Lerp(Color.white, tint, allowed);
+        }
+
+        static bool HasReadableTint(Color tint, Color foreground, Color accent, Color backing)
+        {
+            Color tinted = accent * tint;
+            Color background = Color.Lerp(backing, tinted, tinted.a);
+            return PlaylistThemeGraphics.Contrast(foreground, background) >= PlaylistThemeGraphics.ReadableContrast;
+        }
+
+        // Style the newly configured controls without recoloring the rest of the playlist.
+        public static void RefreshSupplementalTheme(PlaylistSetup setup, GameObject control)
+        {
+            if (setup == null || setup.theme == null || setup.view == null || control == null) return;
+            var view = setup.view;
+            var theme = setup.theme;
+            bool details = control == view.historyUrlPanel;
+            if (!details && view.modernPresentation)
+            {
+                PlaylistModernTheme.ApplyRemoteToggle(setup, control);
+                return;
+            }
+            if (details)
+            {
+                foreach (var image in control.GetComponentsInChildren<Image>(true))
+                    PlaylistThemeGraphics.SetColor(image, image.gameObject == control ? theme.surface :
+                        PlaylistThemeGraphics.IsForeground(view, image) ? theme.text : theme.button);
+            }
+            else
+            {
+                PlaylistThemeGraphics.SetColor(control.GetComponent<Image>(), theme.button);
+            }
+            foreach (var button in control.GetComponentsInChildren<Button>(true))
+            {
                 var colors = button.colors;
                 colors.normalColor = colors.selectedColor = Color.white;
                 colors.highlightedColor = theme.buttonHighlightTint; colors.pressedColor = theme.buttonPressedTint;
-                if (button.colors == colors) continue;
-                PlaylistUndo.RecordObject(button, "Repair supplemental button transitions");
-                button.colors = colors; PlaylistConnections.Save(button);
+                PlaylistThemeGraphics.SetButtonColors(button, colors);
             }
+            if (details) ApplyDetailPlayTheme(setup);
         }
         public static void EnsureControls(PlaylistSetup setup)
         {
@@ -377,7 +464,8 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             PlaylistUndo.RecordObject(view, "Update connected player label");
             PlaylistUndo.RecordObject(view.connectionLabel, "Update connected player label");
             view.connectionName = destination;
-            view.connectionLabel.text = "接続先: " + (setup.player == null || view.adapter == null ? "未接続" : destination);
+            view.connectionLabel.gameObject.SetActive(false);
+            PlaylistConnections.Save(view.connectionLabel.gameObject);
             PlaylistConnections.Save(view.connectionLabel); PlaylistConnections.Save(view);
             UpdateHeaderPresentation(view);
         }

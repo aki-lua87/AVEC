@@ -160,6 +160,7 @@ namespace aki_lua87.AVEC.SimpleScreen.Editor
                 Events(field.gameObject,ui,EventTriggerType.Select,nameof(SimpleScreenUI._BeginInput));
                 Button("Load URL",panel,553,-45,86,44,"LOAD",ui,nameof(SimpleScreenUI._SubmitUrl));
 
+                SimpleScreenPresentation.Apply(ui);
                 foreach (var behaviour in go.GetComponentsInChildren<UdonSharpBehaviour>(true))
                 { UdonSharpEditorUtility.CopyProxyToUdon(behaviour); EditorUtility.SetDirty(behaviour); }
                 PrefabUtility.SaveAsPrefabAsset(go,PrefabPath);

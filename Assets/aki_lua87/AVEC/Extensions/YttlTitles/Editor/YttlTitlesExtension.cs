@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UdonSharpEditor;
@@ -15,8 +14,37 @@ namespace aki_lua87.AVEC.Extensions.YttlTitles.Editor
     {
         static YttlTitlesExtension() => FeatureExtensionRegistry.Register(new FeatureEditorExtension
         {
-            Id = "YttlTitles", Feature = "Playlist", Configure = Configure, DrawInspector = DrawInspector
+            Id = "YttlTitles", Feature = "Playlist", Configure = Configure, AutoConnect = AutoConnect, DrawInspector = DrawInspector
         });
+
+        static void AutoConnect(Component component)
+        {
+            if (!(component is PlaylistSetup setup) || setup.view == null || !setup.enableUserList ||
+                setup.titleMetadataSource != null || setup.view.userTitleResolver != null || !PlaylistConnections.CanConnect(setup)) return;
+
+            var manager = FindOnlyManager(setup);
+            if (manager != null) Connect(setup, manager);
+        }
+
+        static YttlManager FindOnlyManager(PlaylistSetup setup)
+        {
+            YttlManager candidate = null;
+            foreach (var manager in UnityEngine.Object.FindObjectsOfType<YttlManager>(true))
+            {
+                if (manager.gameObject.scene != setup.gameObject.scene) continue;
+                if (candidate != null) return null;
+                candidate = manager;
+            }
+            return candidate;
+        }
+
+        static void Connect(PlaylistSetup setup, YttlManager manager)
+        {
+            Undo.RecordObject(setup, "Select YTTL Manager");
+            setup.titleMetadataSource = manager;
+            PlaylistConnections.Save(setup);
+            TryConfigure(setup);
+        }
 
         public static void Configure(Component component)
         {
@@ -67,15 +95,8 @@ namespace aki_lua87.AVEC.Extensions.YttlTitles.Editor
             }
             if (setup.titleMetadataSource == null && PlaylistConnections.CanConnect(setup))
             {
-                var managers = UnityEngine.Object.FindObjectsOfType<YttlManager>(true)
-                    .Where(m => m.gameObject.scene == setup.gameObject.scene).ToArray();
-                if (managers.Length == 1 && GUILayout.Button("シーン内のYTTLを接続"))
-                {
-                    Undo.RecordObject(setup, "Select YTTL Manager");
-                    setup.titleMetadataSource = managers[0];
-                    PlaylistConnections.Save(setup);
-                    TryConfigure(setup);
-                }
+                var manager = FindOnlyManager(setup);
+                if (manager != null && GUILayout.Button("シーン内のYTTLを接続")) Connect(setup, manager);
             }
             if (setup.titleMetadataSource != null && GUILayout.Button("YTTL接続を適用")) TryConfigure(setup);
         }

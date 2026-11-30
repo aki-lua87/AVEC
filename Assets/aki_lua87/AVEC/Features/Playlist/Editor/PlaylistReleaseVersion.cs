@@ -52,12 +52,42 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 rect.pivot = new Vector2(1, 0);
                 rect.anchoredPosition = new Vector2(0, 2);
                 rect.sizeDelta = new Vector2(180, 16);
+                AlignWithBrand(view);
             }
             if (!created && label.text == text) return false;
             Undo.RecordObject(label, "Stamp AVEC release version");
             label.text = text;
             EditorUtility.SetDirty(label);
             if (PrefabUtility.IsPartOfPrefabInstance(label)) PrefabUtility.RecordPrefabInstancePropertyModifications(label);
+            return true;
+        }
+
+        public static bool AlignWithBrand(PlaylistView view)
+        {
+            var root = (RectTransform)view.transform;
+            var accent = root.Find("Accent") as RectTransform;
+            var label = root.Find(LabelPath)?.GetComponent<Text>();
+            if (accent == null || label == null) return false;
+
+            // Keep the serialized label under its existing parent so prefab references survive.
+            var rect = label.rectTransform;
+            var parent = (RectTransform)rect.parent;
+            var accentRight = accent.TransformPoint(new Vector3(accent.rect.xMax, accent.rect.center.y, 0));
+            var position = parent.InverseTransformPoint(accentRight + root.TransformVector(new Vector3(8, 0, 0)));
+            var anchor = new Vector2(0, 1);
+            var pivot = new Vector2(0, .5f);
+            var offset = new Vector2(position.x - parent.rect.xMin, position.y - parent.rect.yMax);
+            if (rect.anchorMin == anchor && rect.anchorMax == anchor && rect.pivot == pivot &&
+                (rect.anchoredPosition - offset).sqrMagnitude < .0001f && label.alignment == TextAnchor.MiddleLeft)
+                return false;
+
+            Undo.RecordObjects(new UnityEngine.Object[] { rect, label }, "Align AVEC version with brand accent");
+            rect.anchorMin = rect.anchorMax = anchor;
+            rect.pivot = pivot;
+            rect.anchoredPosition = offset;
+            label.alignment = TextAnchor.MiddleLeft;
+            PlaylistConnections.Save(rect);
+            PlaylistConnections.Save(label);
             return true;
         }
 

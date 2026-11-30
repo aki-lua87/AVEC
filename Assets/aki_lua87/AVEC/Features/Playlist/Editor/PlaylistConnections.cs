@@ -173,7 +173,10 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             EditorApplication.delayCall += () =>
             {
                 if (!editorActive || target == null || EditorApplication.isPlayingOrWillChangePlaymode) return;
-                PlaylistConnections.AutoConnect((PlaylistSetup)target);
+                var setup = (PlaylistSetup)target;
+                PlaylistConnections.AutoConnect(setup);
+                FeatureExtensionRegistry.AutoConnect("Playlist", setup);
+                PlaylistAssets.EnsureAssigned(setup);
                 InvalidateReadOnlyCache();
             };
         }

@@ -12,18 +12,21 @@ namespace aki_lua87.CommonAssets.Editor
     public class CommonAssetsReleaseBuilder : EditorWindow
     {
         const string Root = "Assets/aki_lua87/AVEC";
+        const int SelectionVersion = 3;
+        internal const string LicensePath = Root + "/Core/LICENSE.txt";
+        internal const string ThirdPartyNoticesPath = Root + "/Core/THIRD_PARTY_NOTICES.txt";
         public sealed class PackageSpec { public string Name; public string[] Folders; public string[] Assets = new string[0]; public string[] Requires; }
         public static readonly PackageSpec[] Packages = CreatePackages();
         static PackageSpec[] CreatePackages()
         {
             var packages = new System.Collections.Generic.List<PackageSpec> {
-                new PackageSpec { Name="AVEC-Core", Folders=new[]{Root+"/Core",Root+"/Features/Playlist",Root+"/Features/Remote",Root+"/Features/SimpleScreen",Root+"/Extensions/PlaylistRemote"}, Assets=new[]{Root+"/Prefabs/AVEC-VideoPlaylist.prefab",Root+"/Prefabs/AVEC-VideoPlaylistTablet.prefab",Root+"/Prefabs/AVEC-VideoPlaylistCompact.prefab",Root+"/Prefabs/AVEC-GestureRemote.prefab",Root+"/Prefabs/AVEC-GestureGuide.prefab",Root+"/Prefabs/AVEC-SimpleScreen.prefab"}, Requires=new string[0] }
+                new PackageSpec { Name="AVEC-Core", Folders=new[]{Root+"/Core",Root+"/Features/Playlist",Root+"/Features/Remote",Root+"/Features/SimpleScreen",Root+"/Extensions/PlaylistRemote"}, Assets=new[]{Root+"/Prefabs/AVEC-VideoPlaylist.prefab",Root+"/Prefabs/AVEC-VideoPlaylistTablet.prefab",Root+"/Prefabs/AVEC-VideoPlaylistCompact.prefab",Root+"/Prefabs/AVEC-GestureRemote.prefab",Root+"/Prefabs/AVEC-GestureGuide.prefab",Root+"/Prefabs/AVEC-SimpleScreen.prefab",Root+"/Prefabs/AVEC-SimpleScreenWithPlaylist.prefab"}, Requires=new string[0] }
             };
-            foreach (var player in new[]{"IwaSync","KineL","VizVid","YamaPlayer","ProTV","KineLV3"})
+            foreach (var player in new[]{"IwaSync","KineL","VizVid","YamaPlayer","KineLV3"})
                 packages.Add(new PackageSpec {
                     Name="AVEC-Connector-"+player,
                     Folders=(player == "KineLV3" ? new string[0] : new[]{Root+"/Connectors/Shared"}).Concat(new[]{Root+"/Connectors/"+player+"/Editor", Root+"/Connectors/"+player+"/Playlist", Root+"/Connectors/"+player+"/Remote"}).ToArray(),
-                    Requires=new[]{"AVEC-Core", (player == "KineL" ? "KineL V2" : player == "KineLV3" ? "KineL V3" : player == "ProTV" ? "ProTV 3" : player)+" (external)"}
+                    Requires=new[]{"AVEC-Core", (player == "KineL" ? "KineL V2" : player == "KineLV3" ? "KineL V3" : player)+" (external)"}
                 });
             packages.Add(new PackageSpec { Name="AVEC-Extension-DynamicPlaylist", Folders=new[]{Root+"/Extensions/DynamicPlaylist"}, Requires=new[]{"AVEC-Core"} });
             packages.Add(new PackageSpec { Name="AVEC-Extension-RTabPlaylist", Folders=new[]{Root+"/Extensions/RTabPlaylist"}, Requires=new[]{"AVEC-Core", "AVEC-Connector-YamaPlayer", "AVEC-Extension-DynamicPlaylist", "RTab (external)", "YamaPlayer (external)"} });
@@ -32,22 +35,27 @@ namespace aki_lua87.CommonAssets.Editor
         }
         static string[] Names => Packages.Select(p=>p.Name).ToArray();
         static bool Exists(int index) => Packages[index].Folders.All(Directory.Exists) && Packages[index].Assets.All(File.Exists);
-        static string[] LegalAssets => new[]{Root+"/Core/LICENSE.txt",Root+"/Core/THIRD_PARTY_NOTICES.txt"};
-        // Keep these authoring notes in the project, outside distributed packages.
+        // The release ZIP carries the combined license. Keep font licenses with the fonts.
         static readonly string[] ExcludedDocumentation = {
+            LicensePath,
+            ThirdPartyNoticesPath,
             Root + "/Features/Playlist/Tablet.md",
             Root + "/Features/Playlist/UserList.md"
         };
-        public static string[] CollectPaths(int index) => AssetDatabase.FindAssets("",Packages[index].Folders).Select(AssetDatabase.GUIDToAssetPath).Concat(Packages[index].Assets).Concat(LegalAssets).Where(p=>!p.EndsWith(".unity",StringComparison.OrdinalIgnoreCase) && !ExcludedDocumentation.Contains(p, StringComparer.OrdinalIgnoreCase) && AssetDatabase.GetMainAssetTypeAtPath(p) != typeof(aki_lua87.CommonVideoPlaylist.PlaylistData)).Distinct().ToArray();
+        public static string[] CollectPaths(int index) => AssetDatabase.FindAssets("",Packages[index].Folders).Select(AssetDatabase.GUIDToAssetPath).Concat(Packages[index].Assets).Where(p=>!p.EndsWith(".unity",StringComparison.OrdinalIgnoreCase) && !ExcludedDocumentation.Contains(p, StringComparer.OrdinalIgnoreCase) && AssetDatabase.GetMainAssetTypeAtPath(p) != typeof(aki_lua87.CommonVideoPlaylist.PlaylistData)).Distinct().ToArray();
         public static void ValidatePlaylistTemplates(string[] paths) => CommonAssetsReleaseValidation.ValidatePlaylistTemplates(paths);
         static bool[] NormalizeSelection(bool[] selected, int selectionVersion)
         {
-            if (selectionVersion == 2 && selected != null && selected.Length == Packages.Length) return selected;
-            if (selectionVersion == 2 || selected == null) return Enumerable.Repeat(true,Packages.Length).ToArray();
+            if (selected == null) return Enumerable.Repeat(true,Packages.Length).ToArray();
+            if (selectionVersion == SelectionVersion)
+                return selected.Length == Packages.Length ? selected : Enumerable.Repeat(true,Packages.Length).ToArray();
+            // Version 2 stored the discontinued connector at index 5.
+            if (selectionVersion == 2)
+                return selected.Length == 10 ? selected.Where((_, index) => index != 5).ToArray() : Enumerable.Repeat(true,Packages.Length).ToArray();
             // Version 1 had a separate PlaylistRemote entry at index 8.
             if (selectionVersion == 1) {
                 if (selected.Length != 11) return Enumerable.Repeat(true,Packages.Length).ToArray();
-                return new[]{selected[0] || selected[8],selected[1],selected[2],selected[3],selected[4],selected[5],selected[6],selected[7],selected[9],selected[10]};
+                return new[]{selected[0] || selected[8],selected[1],selected[2],selected[3],selected[4],selected[6],selected[7],selected[9],selected[10]};
             }
             // First expand the original 11-entry layout into the split 19-entry layout.
             if (selected != null && selected.Length == 11) {
@@ -56,17 +64,17 @@ namespace aki_lua87.CommonAssets.Editor
                 migrated[11]=selected[0];migrated[12]=selected[10];selected=migrated;
             }
             // Either former feature selects its combined package. Missing later entries stay off.
-            int[][] oldIndices = {new[]{0,1,2,12},new[]{3,4},new[]{5,6},new[]{7,8},new[]{9,10},new[]{14,15},new[]{17,18},new[]{11},new[]{13},new[]{16}};
+            int[][] oldIndices = {new[]{0,1,2,12},new[]{3,4},new[]{5,6},new[]{7,8},new[]{9,10},new[]{17,18},new[]{11},new[]{13},new[]{16}};
             return oldIndices.Select(indices=>indices.Any(i=>i<selected.Length && selected[i])).ToArray();
         }
         [Serializable] class Settings { public string version="0.2.0";public string output="Release/AVEC";public bool[] selected=Enumerable.Repeat(true,Packages.Length).ToArray();public int selectionVersion; }
         [Serializable] class Manifest { public string version;public string unity;public string createdUtc;public Entry[] packages; }
         [Serializable] class Entry { public string file;public int assets;public string sha256;public string[] requires; }
-        Settings settings=new Settings { selectionVersion=2 };
+        Settings settings=new Settings { selectionVersion=SelectionVersion };
         string PrefKey=>"CommonAssets.Release."+Application.dataPath;
         [MenuItem("Tools/AVEC/Release Builder")]
         public static void ShowWindow() { GetWindow<CommonAssetsReleaseBuilder>("AVEC Release").Show(); }
-        void OnEnable() { var json=EditorPrefs.GetString(PrefKey,"");if(!string.IsNullOrEmpty(json))settings=JsonUtility.FromJson<Settings>(json);settings.selected=NormalizeSelection(settings.selected,settings.selectionVersion);settings.selectionVersion=2; }
+        void OnEnable() { var json=EditorPrefs.GetString(PrefKey,"");if(!string.IsNullOrEmpty(json))settings=JsonUtility.FromJson<Settings>(json);settings.selected=NormalizeSelection(settings.selected,settings.selectionVersion);settings.selectionVersion=SelectionVersion; }
         void OnDisable() { EditorPrefs.SetString(PrefKey,JsonUtility.ToJson(settings)); }
         string status;
         void Run(Action action)
@@ -91,7 +99,7 @@ namespace aki_lua87.CommonAssets.Editor
             if(GUILayout.Button("出力先を開く")&&Directory.Exists(settings.output))EditorUtility.RevealInFinder(Path.GetFullPath(settings.output));
         }
         // Optional command-line entry point. Preparation is intentionally a separate operation.
-        public static void ExportDefault() { var json=EditorPrefs.GetString("CommonAssets.Release."+Application.dataPath,"");var s=string.IsNullOrEmpty(json)?new Settings { selectionVersion=2 }:JsonUtility.FromJson<Settings>(json);Build(s.version,s.output,NormalizeSelection(s.selected,s.selectionVersion)); }
+        public static void ExportDefault() { var json=EditorPrefs.GetString("CommonAssets.Release."+Application.dataPath,"");var s=string.IsNullOrEmpty(json)?new Settings { selectionVersion=SelectionVersion }:JsonUtility.FromJson<Settings>(json);Build(s.version,s.output,NormalizeSelection(s.selected,s.selectionVersion)); }
         public static void Measure(string label, Action action)
         {
             var timer=System.Diagnostics.Stopwatch.StartNew();
@@ -100,13 +108,30 @@ namespace aki_lua87.CommonAssets.Editor
         }
         public static void Prepare(bool[] selected) => Measure("配布準備", () => CommonAssetsReleasePreparation.Prepare(selected));
         public static void Validate(bool[] selected) => Measure("配布検証", () => CommonAssetsReleaseValidation.Validate(selected));
+        static string BuildLicense(int[] indices)
+        {
+            string license = File.ReadAllText(LicensePath).TrimEnd();
+            var packageNames = indices.Select(i => Packages[i].Name).ToArray();
+            // Each level-two heading in the notices file is the release package name.
+            var notices = Regex.Matches(File.ReadAllText(ThirdPartyNoticesPath),
+                    @"^## (AVEC-[A-Za-z0-9-]+)\r?\n[\s\S]*?(?=^## |\z)", RegexOptions.Multiline)
+                .Cast<Match>()
+                .Where(match => packageNames.Contains(match.Groups[1].Value, StringComparer.Ordinal))
+                .Select(match => match.Value.TrimEnd())
+                .ToArray();
+
+            if (notices.Length > 0)
+                license += "\n\n# Third-party notices\n\n" + string.Join("\n\n", notices);
+            return license + "\n";
+        }
+
         public static void Build(string version,string output,bool[] selected)
         {
             if(!Regex.IsMatch(version??"",@"^[A-Za-z0-9][A-Za-z0-9._-]*$"))throw new ArgumentException("バージョンには英数字・ピリオド・ハイフン・アンダースコアを使用してください。");
             if(string.IsNullOrWhiteSpace(output))throw new ArgumentException("出力先を指定してください。");
-            foreach(string path in LegalAssets)if(!File.Exists(path))throw new FileNotFoundException("ライセンス・帰属表示が見つかりません。",path);
             Validate(selected);
             var indices=CommonAssetsReleaseValidation.Selection(selected);
+            string license = BuildLicense(indices);
             string destination=Path.GetFullPath(Path.Combine(output,version));Directory.CreateDirectory(destination);
             using (var stamp = new aki_lua87.CommonVideoPlaylist.Editor.PlaylistReleaseVersion.ExportStamp(indices.SelectMany(CollectPaths), version))
             {
@@ -124,11 +149,18 @@ namespace aki_lua87.CommonAssets.Editor
             Measure("ZIP格納", () => {
                 using(var stream=new FileStream(zip,FileMode.Create))using(var archive=new ZipArchive(stream,ZipArchiveMode.Create))
                 {
-                    foreach(var entry in entries)archive.CreateEntryFromFile(Path.Combine(destination,entry.file),entry.file,System.IO.Compression.CompressionLevel.NoCompression);
-                    archive.CreateEntryFromFile(Path.Combine(destination,"manifest.json"),"manifest.json");
-                    if(File.Exists("README.md"))archive.CreateEntryFromFile("README.md","README.md");
-                    archive.CreateEntryFromFile(LegalAssets[0],"LICENSE");
-                    archive.CreateEntryFromFile(LegalAssets[1],"THIRD_PARTY_NOTICES.txt");
+                    foreach (var entry in entries)
+                    {
+                        string archivePath = entry.file;
+                        if (entry.file.StartsWith("AVEC-Extension-", StringComparison.Ordinal))
+                            archivePath = "Extension/" + entry.file;
+                        else if (entry.file.StartsWith("AVEC-Connector-", StringComparison.Ordinal))
+                            archivePath = "Connector/" + entry.file;
+
+                        archive.CreateEntryFromFile(Path.Combine(destination, entry.file), archivePath, System.IO.Compression.CompressionLevel.NoCompression);
+                    }
+                    using (var writer = new StreamWriter(archive.CreateEntry("LICENSE").Open()))
+                        writer.Write(license);
                 }
             });
             CommonAssetsReleasePreparation.RecordPrepared(selected);

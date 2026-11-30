@@ -1,6 +1,6 @@
 # YTTL Titles Extension
 
-保存リストへURLを追加した時、再生せずにタイトルを取得する任意拡張です。
+保存リストへURLを追加した時、再生せずにタイトルを取得する拡張です。
 YTTL本体は同梱しません。現在の実装はVizVid同梱の`VVMW.ThirdParties.Yttl.YttlManager`用です。
 現行拡張はVizVid同梱版の型とAPIに依存します。
 
@@ -9,7 +9,7 @@ YTTL本体は同梱しません。現在の実装はVizVid同梱の`VVMW.ThirdPa
 1. AVEC-Core（Playlist・リモコンを含む）と、利用するプレイヤー用Connectorを導入します。
 2. VizVid同梱のYTTLが利用できるプロジェクトに限り、`AVEC-Extension-YttlTitles`を追加します。
 3. 同じシーンへVizVid付属の`YTTL Manager.prefab`を配置します。
-4. PlaylistSetupの「YTTLタイトル取得（拡張）」でManagerを指定します。1件だけなら「シーン内のYTTLを接続」も利用できます。
+4. 保存リストが有効でYTTLが未接続の場合、同じシーンにManagerが1件だけあれば、PlaylistSetupのInspectorを開いたときに自動接続します。複数ある場合は「YTTLタイトル取得（拡張）」で指定します。
 5. 既存設定の確認・更新には「YTTL接続を適用」を使います。UI全体の再生成は不要です。
 
 再生するプレイヤーはVizVidに限定しません。YTTL用にAVEC-Connector-VizVidを導入する必要もありません。

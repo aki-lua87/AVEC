@@ -84,15 +84,12 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
         }
         internal static Image Progress(Transform row, PlaylistView view)
         {
-            var existing = row.Find("Playback progress"); if (existing != null) return existing.GetComponent<Image>();
-            var go = new GameObject("Playback progress", typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(row, false); PlaylistUndo.RegisterCreatedObjectUndo(go, "Add video progress");
-            var rect = go.GetComponent<RectTransform>(); rect.anchorMin = Vector2.zero; rect.anchorMax = new Vector2(1, 0); rect.pivot = new Vector2(.5f, 0);
-            rect.offsetMin = new Vector2(4, 1); rect.offsetMax = new Vector2(-4, 5);
-            var image = go.GetComponent<Image>(); image.color = view.accentColor; image.raycastTarget = false;
-            image.sprite = PlaylistPresentation.SolidProgress();
-            image.type = Image.Type.Filled; image.fillMethod = Image.FillMethod.Horizontal; image.fillOrigin = 0; image.fillAmount = 0;
-            go.SetActive(false); return image;
+            var existing = row.Find("Playback progress");
+            if (existing == null) return null;
+            PlaylistUndo.RecordObject(existing.gameObject, "Retire row playback progress");
+            existing.gameObject.SetActive(false);
+            PlaylistConnections.Save(existing.gameObject);
+            return existing.GetComponent<Image>();
         }
     }
 }

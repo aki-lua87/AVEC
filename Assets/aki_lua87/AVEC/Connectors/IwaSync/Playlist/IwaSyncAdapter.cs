@@ -9,6 +9,23 @@ namespace aki_lua87.CommonVideoPlaylist
     {
         public VideoCore player;
         public bool streamMode;
+        private string nativeTitleMessage = "";
+        protected override void ApplyNativeTitle(string title)
+        {
+            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall) return;
+            if (!_Available() || !_NativeReady() || VRCUrl.IsNullOrEmpty(localUrl) ||
+                string.IsNullOrWhiteSpace(title) || title == localUrl.Get())
+            {
+                nativeTitleMessage = "";
+                return;
+            }
+            string message = player.Message;
+            // Preserve metadata supplied by iwaSync's resolver or another native integration.
+            if (!string.IsNullOrEmpty(message) && message != nativeTitleMessage) return;
+            string display = title.Replace("\r", " ").Replace("\n", " ").Replace("<", "＜").Replace(">", "＞");
+            if (message != display) player.Message = display;
+            nativeTitleMessage = display;
+        }
         public override float _GetVolume() { return player == null ? -1f : UnityEngine.Mathf.InverseLerp(player.minVolume, player.maxVolume, player.volume); }
         public override int _SetVolume(float value)
         {

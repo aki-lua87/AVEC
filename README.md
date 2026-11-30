@@ -2,7 +2,7 @@
 
 VRChatの動画プレイヤーに、プレイリストUIとジェスチャーリモコンを追加するアセットです。
 
-iwaSync3 / KineL V2・V3 / VizVid / YamaPlayer / ProTV 3に対応し、独自プレイヤーAVEC-SimpleScreenも同梱しています。
+iwaSync3 / KineL V2・V3 / VizVid / YamaPlayerに対応し、独自プレイヤーAVEC-SimpleScreenも同梱しています。
 
 ## 主な機能
 

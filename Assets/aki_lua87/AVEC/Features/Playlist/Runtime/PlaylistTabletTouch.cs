@@ -113,6 +113,9 @@ namespace aki_lua87.CommonVideoPlaylist
                 if (controls[hand] != null || scrolls[hand] != null)
                     localPlayer.PlayHapticEventInHand(hand == 0 ? VRC_Pickup.PickupHand.Left : VRC_Pickup.PickupHand.Right, .025f, .25f, .5f);
             }
+            // Include the release sample so a fast final movement still cancels a tap.
+            Vector3 movement = point - starts[hand]; movement.z = 0;
+            if (surface.TransformVector(movement).magnitude > dragDistance) dragging[hand] = true;
             if (depth < -releaseDistance)
             {
                 if (!dragging[hand] && controls[hand] != null && controls[hand].IsInteractable())
@@ -123,8 +126,6 @@ namespace aki_lua87.CommonVideoPlaylist
                 Clear(hand); armed[hand] = true;
                 return;
             }
-            Vector3 movement = point - starts[hand]; movement.z = 0;
-            if (surface.TransformVector(movement).magnitude > dragDistance) dragging[hand] = true;
             Slider slider = controls[hand] == null ? null : controls[hand].GetComponent<Slider>();
             Scrollbar bar = controls[hand] == null ? null : controls[hand].GetComponent<Scrollbar>();
             if (slider != null) SetSlider(slider, tip);
@@ -177,7 +178,10 @@ namespace aki_lua87.CommonVideoPlaylist
         {
             if (button == null) return;
             for (int i = 0; i < eventButtons.Length; i++)
-                if (eventButtons[i] == button && eventTargets[i] != null) eventTargets[i].SendCustomEvent(eventNames[i]);
+            {
+                if (eventButtons[i] != button || eventTargets[i] == null) continue;
+                eventTargets[i].SendCustomEvent(eventNames[i]);
+            }
         }
 
         private float Fraction(RectTransform rect, Vector3 world, bool vertical, bool reverse)
