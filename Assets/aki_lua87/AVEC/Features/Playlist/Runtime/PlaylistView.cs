@@ -159,6 +159,18 @@ namespace aki_lua87.CommonVideoPlaylist
         [HideInInspector] public VRCUrl[] titleSourceUrls = new VRCUrl[0];
         [HideInInspector] public int[] dynamicTitleIndices = new int[0];
         [HideInInspector] public Text[] videoLabels = new Text[0];
+        // Editor-baked reusable rows, in sibling order between the window spacers. When present,
+        // rows are rebound to entries while scrolling and videoImages/videoLabels stay empty.
+        // Scenes without a pool keep one row per entry.
+        [HideInInspector] public Image[] videoPoolRows = new Image[0];
+        [HideInInspector] public Text[] videoPoolLabels = new Text[0];
+        [HideInInspector] public PlaylistButton[] videoPoolButtons = new PlaylistButton[0];
+        // Rows bound above and below the visible range. The editor sizes the pool to cover it.
+        public const int VideoPoolMargin = 2;
+        private int[] poolEntries;
+        private int[] poolOrder;
+        private int poolFirst = -1;
+        private float poolStride;
         [HideInInspector] public FeatureExtensionBehaviour[] extensions = new FeatureExtensionBehaviour[0];
         private int selectedTab = -1;
         private int selectedVideo = -1;
@@ -768,6 +780,7 @@ namespace aki_lua87.CommonVideoPlaylist
         {
             if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall) return;
             _RefreshProgress();
+            if (videoPoolRows.Length > 0) { RefreshPooledEntries(); return; }
             if (videoTopSpacer != null && videoBottomSpacer != null && videoScroll != null && videoScroll.content != null)
             {
                 var layout = videoScroll.content.GetComponent<VerticalLayoutGroup>();
@@ -824,6 +837,17 @@ namespace aki_lua87.CommonVideoPlaylist
         {
             if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall) return;
             visibleTitlesScheduled = false;
+            if (videoPoolRows.Length > 0)
+            {
+                if (poolEntries == null) return;
+                for (int r = 0; r < poolEntries.Length && r < videoPoolLabels.Length; r++)
+                {
+                    int entry = poolEntries[r];
+                    if (entry >= 0 && entry < titles.Length && videoPoolLabels[r] != null && videoPoolLabels[r].gameObject.activeInHierarchy)
+                        SetSingleLine(videoPoolLabels[r], titles[entry]);
+                }
+                return;
+            }
             for (int i = 0; i < videoLabels.Length && i < titles.Length && i < videoTabs.Length; i++)
                 if (videoLabels[i] != null && videoLabels[i].gameObject.activeInHierarchy && videoTabs[i] == selectedTab)
                     SetSingleLine(videoLabels[i], titles[i]);
@@ -833,6 +857,7 @@ namespace aki_lua87.CommonVideoPlaylist
         public void _RefreshVideoWindow()
         {
             if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || windowEntries == null || windowTab != selectedTab || videoTopSpacer == null || videoBottomSpacer == null) return;
+            if (videoPoolRows.Length > 0) { RefreshPooledWindow(); return; }
             if (windowCount == 0)
             {
                 videoTopSpacer.gameObject.SetActive(false); videoBottomSpacer.gameObject.SetActive(false);
@@ -867,6 +892,105 @@ namespace aki_lua87.CommonVideoPlaylist
             videoBottomSpacer.gameObject.SetActive(last < windowCount - 1);
             windowFirst = first; windowLast = last;
             ScheduleVisibleTitles();
+        }
+
+        // Collects the selected tab's entries. Pool rows share one height, so offsets are computed.
+        private void RefreshPooledEntries()
+        {
+            if (videoScroll == null || videoScroll.content == null || videoTopSpacer == null || videoBottomSpacer == null) return;
+            var layout = videoScroll.content.GetComponent<VerticalLayoutGroup>();
+            windowSpacing = layout != null ? layout.spacing : 0f;
+            int rows = videoPoolRows.Length;
+            if (poolEntries == null || poolEntries.Length != rows)
+            {
+                poolEntries = new int[rows];
+                poolOrder = new int[rows];
+                for (int r = 0; r < rows; r++) { poolEntries[r] = -1; poolOrder[r] = r; }
+            }
+            if (windowEntries == null || windowEntries.Length != titles.Length) windowEntries = new int[titles.Length];
+            windowCount = 0; windowTab = selectedTab;
+            if (selectedTab >= 0)
+                for (int i = 0; i < titles.Length && i < videoTabs.Length; i++)
+                {
+                    if (videoTabs[i] != selectedTab || !_EntryVisible(i)) continue;
+                    windowEntries[windowCount] = i;
+                    windowCount++;
+                }
+            float height = 0f;
+            for (int r = 0; r < rows && height <= 0f; r++)
+            {
+                if (videoPoolRows[r] == null) continue;
+                var element = videoPoolRows[r].GetComponent<LayoutElement>();
+                height = layout != null && layout.childControlHeight && element != null
+                    ? Mathf.Max(element.minHeight, element.preferredHeight) : videoPoolRows[r].rectTransform.rect.height;
+                if (height <= 0f) height = videoPoolRows[r].rectTransform.rect.height;
+            }
+            poolStride = Mathf.Max(1f, height) + windowSpacing;
+            // Rebind every row: titles or hidden entries may have changed for the same window.
+            poolFirst = -1;
+            _RefreshVideoWindow();
+            ScheduleVisibleTitles();
+        }
+
+        private void RefreshPooledWindow()
+        {
+            int rows = videoPoolRows.Length;
+            if (poolEntries == null || poolEntries.Length != rows) return;
+            int first = 0;
+            if (windowCount > rows)
+            {
+                float top = Mathf.Max(0f, videoScroll.content.anchoredPosition.y) - videoWindowPaddingTop;
+                first = Mathf.Clamp(Mathf.FloorToInt(top / poolStride) - VideoPoolMargin, 0, windowCount - rows);
+            }
+            if (first == poolFirst) return;
+            int shift = first - poolFirst;
+            if (poolFirst < 0 || shift >= rows || shift <= -rows)
+            {
+                for (int p = 0; p < rows; p++) BindPoolRow(poolOrder[p], first + p);
+            }
+            else if (shift > 0)
+            {
+                // Rows that left the top move below the others; only those are rebound.
+                for (int k = 0; k < shift; k++)
+                {
+                    int row = poolOrder[0];
+                    for (int p = 0; p < rows - 1; p++) poolOrder[p] = poolOrder[p + 1];
+                    poolOrder[rows - 1] = row;
+                    if (videoPoolRows[row] != null) videoPoolRows[row].transform.SetSiblingIndex(videoBottomSpacer.transform.GetSiblingIndex() - 1);
+                    BindPoolRow(row, first + rows - shift + k);
+                }
+            }
+            else
+            {
+                for (int k = 0; k < -shift; k++)
+                {
+                    int row = poolOrder[rows - 1];
+                    for (int p = rows - 1; p > 0; p--) poolOrder[p] = poolOrder[p - 1];
+                    poolOrder[0] = row;
+                    if (videoPoolRows[row] != null) videoPoolRows[row].transform.SetSiblingIndex(videoTopSpacer.transform.GetSiblingIndex() + 1);
+                    BindPoolRow(row, first - shift - 1 - k);
+                }
+            }
+            int after = windowCount - Mathf.Min(windowCount, first + rows);
+            videoTopSpacer.preferredHeight = first > 0 ? Mathf.Max(0f, first * poolStride - windowSpacing) : 0f;
+            videoBottomSpacer.preferredHeight = after > 0 ? Mathf.Max(0f, after * poolStride - windowSpacing) : 0f;
+            videoTopSpacer.gameObject.SetActive(first > 0);
+            videoBottomSpacer.gameObject.SetActive(after > 0);
+            poolFirst = first;
+        }
+
+        private void BindPoolRow(int row, int slot)
+        {
+            var image = videoPoolRows[row];
+            if (image == null) return;
+            int entry = slot >= 0 && slot < windowCount ? windowEntries[slot] : -1;
+            poolEntries[row] = entry;
+            bool visible = entry >= 0;
+            if (image.gameObject.activeSelf != visible) image.gameObject.SetActive(visible);
+            if (!visible) return;
+            image.color = entry == selectedVideo ? selectedColor : normalColor;
+            if (row < videoPoolButtons.Length && videoPoolButtons[row] != null) videoPoolButtons[row].index = entry;
+            if (row < videoPoolLabels.Length) SetSingleLine(videoPoolLabels[row], entry < titles.Length ? titles[entry] : "");
         }
         private bool progressInitialized;
         public void _RefreshProgress()
@@ -983,6 +1107,9 @@ namespace aki_lua87.CommonVideoPlaylist
             selectedVideo = index;
             for (int i = 0; i < videoImages.Length; i++)
                 if (videoImages[i] != null) videoImages[i].color = i == selectedVideo ? selectedColor : normalColor;
+            if (poolEntries != null)
+                for (int r = 0; r < poolEntries.Length && r < videoPoolRows.Length; r++)
+                    if (videoPoolRows[r] != null && poolEntries[r] >= 0) videoPoolRows[r].color = poolEntries[r] == selectedVideo ? selectedColor : normalColor;
             _RefreshProgress();
         }
         // Status messages are not shown (playlist spec). Kept for callers in optional extensions.

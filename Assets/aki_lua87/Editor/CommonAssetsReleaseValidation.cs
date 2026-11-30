@@ -94,7 +94,7 @@ namespace aki_lua87.CommonAssets.Editor
                     var v = setup.view;
                     if (v != null) UdonSharpEditor.UdonSharpEditorUtility.CopyUdonToProxy(v);
                     if (setup.data != null || v == null || v.tabNames.Length != 0 || v.titles.Length != 0 || v.urls.Length != 0 ||
-                        v.titleSourceUrls.Length != 0 || v.tabImages.Length != 0 || v.videoImages.Length != 0 || v.videoLabels.Length != 0 ||
+                        v.titleSourceUrls.Length != 0 || v.tabImages.Length != 0 || v.videoImages.Length != 0 || v.videoLabels.Length != 0 || v.videoPoolRows.Length != 0 ||
                         v.tabDescriptions.Length != 0 || v.videoTabs.Length != 0 || v.dynamicTitleIndices.Length != 0)
                         throw new InvalidOperationException("配布Prefabにプレイリストデータ・行参照が残っています: " + path);
                     if (setup.tabContent == null || setup.videoContent == null || setup.tabTemplate == null || setup.videoTemplate == null)

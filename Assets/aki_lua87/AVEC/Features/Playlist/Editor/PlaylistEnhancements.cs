@@ -23,7 +23,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             foreach (var image in view.tabImages) if (image != null) PlaylistAppearance.FitTabLabel(image.gameObject);
             if (setup.tabTemplate != null) PlaylistAppearance.FitTabLabel(setup.tabTemplate);
             EnsureHistory(setup);
-            view.videoProgress = view.videoImages.Select(row => row == null ? null : Progress(row.transform, view)).ToArray();
+            view.videoProgress = PlaylistRowPool.Rows(view).Select(row => Progress(row.transform, view)).ToArray();
             view.queueProgress = view.queueRows.Select(row => row == null ? null : Progress(row.transform, view)).ToArray();
             PlaylistConnections.Save(view);
         }

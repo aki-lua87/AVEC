@@ -217,6 +217,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             for (int i = 0; i < view.tabImages.Length; i++) Row(view.tabImages[i], view.tabImages[i]?.GetComponentInChildren<Text>(true), 36, true, false);
             Row(view.queueTabImage, view.queueButtonLabel, 36, true, false); Row(view.historyTabImage, view.historyButtonLabel, 36, true, false); Row(view.userTabImage, view.userTabImage?.GetComponentInChildren<Text>(true), 36, true, false);
             for (int i = 0; i < view.videoImages.Length; i++) Row(view.videoImages[i], i < view.videoLabels.Length ? view.videoLabels[i] : null, 42, false, false);
+            for (int i = 0; i < view.videoPoolRows.Length; i++) Row(view.videoPoolRows[i], i < view.videoPoolLabels.Length ? view.videoPoolLabels[i] : null, 42, false, false);
             for (int i = 0; i < view.queueRows.Length; i++) if (view.queueRows[i] != null) Row(view.queueRows[i].GetComponent<Image>(), i < view.queueLabels.Length ? view.queueLabels[i] : null, 42, false, true);
             for (int i = 0; i < view.historyRows.Length; i++) if (view.historyRows[i] != null) Row(view.historyRows[i].GetComponent<Image>(), i < view.historyLabels.Length ? view.historyLabels[i] : null, 42, false, false);
             for (int i = 0; i < view.userRows.Length; i++) if (view.userRows[i] != null) Row(view.userRows[i].GetComponent<Image>(), i < view.userLabels.Length ? view.userLabels[i] : null, 42, false, false);

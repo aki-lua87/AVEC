@@ -65,8 +65,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
         static Dictionary<Graphic, Color> RowColors(PlaylistView view, PlaylistTheme theme)
         {
             var colors = new Dictionary<Graphic, Color>();
-            foreach (var row in view.videoImages)
-                if (row != null) colors[row] = Color.clear;
+            foreach (var row in PlaylistRowPool.Rows(view)) colors[row] = Color.clear;
             // The sidebar marker tracks selection independently of the palette.
             for (int i = 0; i < view.sidebarRows.Length; i++)
             {
