@@ -312,7 +312,11 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                     PlaylistControlTips.Ensure(setup);
                     if (setup.view != null) RecordUdon(setup.view);
                     ApplyData(setup, false);
-                    using (new PlaylistUndo.Scope(false)) PlaylistAppearance.ApplyTheme(setup);
+                    using (new PlaylistUndo.Scope(false))
+                    {
+                        PlaylistQueueUI.RepairQueueFooter(setup);
+                        PlaylistAppearance.ApplyTheme(setup);
+                    }
                 }
         }
         // A playlist with neither a player nor an adapter is intentionally left unconnected.
