@@ -296,14 +296,17 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             image.color = setup.view.normalColor;
             return image;
         }
-        // Play and upload only sync baked data, references and theme colors.
-        // Connections are changed only from the Inspector; problems are reported instead.
+        // Play and upload only fill an empty destination when exactly one candidate exists,
+        // then sync baked data, references and theme colors. Existing connections are
+        // changed only from the Inspector; problems are reported instead.
         public static void BakeLoaded()
         {
             PlaylistRemoteToggle.EnsureLoaded();
             foreach (var setup in UnityEngine.Object.FindObjectsOfType<PlaylistSetup>(true))
                 if (setup.gameObject.scene.IsValid() && PrefabStageUtility.GetPrefabStage(setup.gameObject) == null)
                 {
+                    if (PlaylistConnections.AutoConnect(setup))
+                        Debug.Log("[CVP] " + setup.name + ": 接続先が未設定のため、" + PlaylistConnections.Label(setup.player) + " に自動接続しました。", setup);
                     PlaylistControlTips.Ensure(setup);
                     if (setup.view != null) RecordUdon(setup.view);
                     ApplyData(setup, false);
