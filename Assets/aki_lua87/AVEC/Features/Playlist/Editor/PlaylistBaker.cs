@@ -296,9 +296,9 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             image.color = setup.view.normalColor;
             return image;
         }
-        // Play and upload only fill an empty destination when exactly one candidate exists,
-        // then sync baked data, references and theme colors. Existing connections are
-        // changed only from the Inspector; problems are reported instead.
+        // Play and upload fill an empty destination when exactly one candidate exists and
+        // repair outdated connections, which also migrates scenes from older releases.
+        // Every automatic change is logged; unrepairable problems are reported by the callers.
         public static void BakeLoaded()
         {
             PlaylistRemoteToggle.EnsureLoaded();
@@ -307,6 +307,9 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 {
                     if (PlaylistConnections.AutoConnect(setup))
                         Debug.Log("[CVP] " + setup.name + ": 接続先が未設定のため、" + PlaylistConnections.Label(setup.player) + " に自動接続しました。", setup);
+                    string outdated = setup.player != null ? PlaylistConnections.Validate(setup) : null;
+                    if (outdated != null && PlaylistConnections.Connect(setup, setup.player) && PlaylistConnections.Validate(setup) == null)
+                        Debug.Log("[CVP] " + setup.name + ": 接続設定を自動で修復しました（" + outdated + "）", setup);
                     PlaylistControlTips.Ensure(setup);
                     if (setup.view != null) RecordUdon(setup.view);
                     ApplyData(setup, false);
