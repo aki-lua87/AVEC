@@ -8,6 +8,14 @@ namespace aki_lua87.CommonVideoPlaylist
 {
     // One adapter per native player, on the SAME GameObject as its playback authority.
     // Only the sequence cursor and queue are synced here; playback remains owned by the native player.
+    //
+    // NetworkCalling.InNetworkCall guards: keep them even on "_" methods, which cannot be network
+    // events themselves. Native listener callbacks must use names chosen by the native player
+    // (OnVideoEnd, AfterVideoEnded, OnKinelVideoEnd...), so anyone can call them as network events,
+    // and they forward here. InNetworkCall stays true through that nested call, so these guards are
+    // what drops spoofed calls. Trade-off: native callbacks raised inside the player's own network
+    // events are dropped too (KineL V2 ResetLocal, VizVid LocalSync, KineL V3 AddTrack); the 0.5 s
+    // state poll and the next start/end event recover from them.
     [UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
     public abstract class PlaylistAdapter : UdonSharpBehaviour
     {

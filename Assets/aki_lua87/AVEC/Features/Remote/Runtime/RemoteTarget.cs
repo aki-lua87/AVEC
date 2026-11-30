@@ -5,6 +5,8 @@ using VRC.SDK3.UdonNetworkCalling;
 
 namespace aki_lua87.CommonGestureRemote
 {
+    // Targets keep their NetworkCalling.InNetworkCall guards even on "_" methods so that a call
+    // chain started by a network event never operates the player (see PlaylistAdapter).
     [UdonBehaviourSyncMode(BehaviourSyncMode.NoVariableSync)]
     public abstract class RemoteTarget : UdonSharpBehaviour
     {
