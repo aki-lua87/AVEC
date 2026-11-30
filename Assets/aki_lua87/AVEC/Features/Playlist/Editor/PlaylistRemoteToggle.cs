@@ -1,11 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
-using UdonSharpEditor;
 using UnityEditor;
-using UnityEditor.Events;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace aki_lua87.CommonVideoPlaylist.Editor
 {
@@ -84,7 +81,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                     view.remoteOffSlash = existing.Find("Off slash")?.gameObject;
                     PlaylistConnections.Save(view);
                 }
-                else CreateButton(setup);
+                // Never create the button implicitly; UI without one has no remote toggle.
             }
             bool available = view.remoteObjects != null && view.remoteObjects.Any(o => o != null);
             if (view.remoteToggleButton != null && view.remoteToggleButton.activeSelf != available)
@@ -94,54 +91,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 PlaylistConnections.Save(view.remoteToggleButton);
             }
         }
-        static void CreateButton(PlaylistSetup setup)
-        {
-            var view = setup.view;
-            var parent = view.transform as RectTransform;
-            if (parent == null) return;
-            var go = new GameObject("Remote toggle", typeof(RectTransform), typeof(Image), typeof(Button));
-            Undo.RegisterCreatedObjectUndo(go, "Add playlist remote toggle");
-            go.transform.SetParent(parent, false);
-            go.layer = parent.gameObject.layer;
-            var rect = (RectTransform)go.transform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
-            rect.sizeDelta = new Vector2(52, 42);
-            var background = go.GetComponent<Image>();
-            background.color = view.normalColor;
-            var button = go.GetComponent<Button>();
-            button.targetGraphic = background;
-            button.navigation = new Navigation { mode = Navigation.Mode.None };
-            UnityEventTools.AddStringPersistentListener(button.onClick, UdonSharpEditorUtility.GetBackingUdonBehaviour(view).SendCustomEvent, nameof(PlaylistView._ToggleRemote));
-            // Same geometry as RemoteHelpBuilder's call pictogram.
-            var icon = new GameObject("Remote icon", typeof(RectTransform)).GetComponent<RectTransform>();
-            icon.SetParent(rect, false); icon.sizeDelta = new Vector2(34, 78);
-            icon.anchorMin = icon.anchorMax = new Vector2(0, 1);
-            icon.gameObject.layer = go.layer;
-            icon.anchoredPosition = new Vector2(18, -18);
-            icon.localScale = Vector3.one * .34f;
-            icon.localRotation = Quaternion.Euler(0, 0, -15);
-            Part("Left edge", icon, new Vector2(-15, 0), new Vector2(3, 72), view.iconColor);
-            Part("Right edge", icon, new Vector2(15, 0), new Vector2(3, 72), view.iconColor);
-            Part("Top edge", icon, new Vector2(0, 36), new Vector2(33, 3), view.iconColor);
-            Part("Bottom edge", icon, new Vector2(0, -36), new Vector2(33, 3), view.iconColor);
-            Part("Indicator", icon, new Vector2(0, 24), new Vector2(18, 5), view.accentColor);
-            Part("Main button", icon, new Vector2(0, 9), new Vector2(10, 10), view.accentColor);
-            for (int row = 0; row < 2; row++) for (int column = 0; column < 2; column++)
-                Part("Button " + row + " " + column, icon, new Vector2(-6 + column * 12, -8 - row * 12), new Vector2(5, 5), view.iconColor);
-            var slash = Part("Off slash", rect, new Vector2(18, -18), new Vector2(31, 2.5f), view.iconColor);
-            slash.localRotation = Quaternion.Euler(0, 0, 48);
-            slash.gameObject.SetActive(view.remoteObjects != null && !view.remoteObjects.Any(o => o != null && o.activeSelf));
-            Undo.RecordObject(view, "Wire remote toggle button");
-            view.remoteToggleButton = go;
-            view.remoteOffSlash = slash.gameObject;
-            PlaylistConnections.Save(view);
-            PositionButton(view);
-            PlaylistAppearance.RefreshSupplementalTheme(setup, go);
-            PlaylistControlTips.Ensure(setup);
-            // Include the new button in the existing VR finger-touch dispatch table.
-            PlaylistTabletBuilder.RefreshBindings(setup);
-        }
-        // Explicit migration and new-button default only; never reset authored positions on refresh.
+        // Explicit layout updates only; never reset authored positions on refresh.
         public static void PositionButton(PlaylistView view)
         {
             var root = view == null ? null : view.transform as RectTransform;
@@ -178,19 +128,6 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 slash.sizeDelta = new Vector2(Mathf.Min(size.x, size.y) * .86f, slash.sizeDelta.y);
                 PlaylistConnections.Save(slash);
             }
-        }
-        static RectTransform Part(string name, RectTransform parent, Vector2 position, Vector2 size, Color color)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(parent, false);
-            go.layer = parent.gameObject.layer;
-            var rect = (RectTransform)go.transform;
-            // Button parts use its top-left pivot; icon parts use a centered coordinate system.
-            rect.anchorMin = rect.anchorMax = parent.name == "Remote toggle" ? new Vector2(0, 1) : new Vector2(.5f, .5f);
-            rect.anchoredPosition = position; rect.sizeDelta = size;
-            var image = go.GetComponent<Image>();
-            image.color = color; image.raycastTarget = false;
-            return rect;
         }
     }
 }

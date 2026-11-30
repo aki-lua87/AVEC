@@ -296,20 +296,23 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             image.color = setup.view.normalColor;
             return image;
         }
+        // Play and upload only sync baked data, references and theme colors.
+        // Connections are changed only from the Inspector; problems are reported instead.
         public static void BakeLoaded()
         {
             PlaylistRemoteToggle.EnsureLoaded();
             foreach (var setup in UnityEngine.Object.FindObjectsOfType<PlaylistSetup>(true))
                 if (setup.gameObject.scene.IsValid() && PrefabStageUtility.GetPrefabStage(setup.gameObject) == null)
                 {
-                    PlaylistConnections.AutoConnect(setup);
                     PlaylistControlTips.Ensure(setup);
-                    if (setup.player != null && PlaylistConnections.Validate(setup) != null) PlaylistConnections.Connect(setup, setup.player);
                     if (setup.view != null) RecordUdon(setup.view);
                     ApplyData(setup, false);
                     using (new PlaylistUndo.Scope(false)) PlaylistAppearance.ApplyTheme(setup);
                 }
         }
+        // A playlist with neither a player nor an adapter is intentionally left unconnected.
+        public static string ConnectionProblem(PlaylistSetup setup) =>
+            setup.player == null && setup.view != null && setup.view.adapter == null ? null : PlaylistConnections.Validate(setup);
     }
     [InitializeOnLoad]
     public static class PlaylistPlayBake
@@ -318,7 +321,15 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
         static void OnPlay(PlayModeStateChange state)
         {
             if (state != PlayModeStateChange.ExitingEditMode) return;
-            try { PlaylistBaker.BakeLoaded(); }
+            try
+            {
+                PlaylistBaker.BakeLoaded();
+                foreach (var setup in UnityEngine.Object.FindObjectsOfType<PlaylistSetup>(true))
+                {
+                    string problem = PlaylistBaker.ConnectionProblem(setup);
+                    if (problem != null) Debug.LogWarning("[CVP] " + setup.name + ": " + problem, setup);
+                }
+            }
             catch (Exception e) { Debug.LogException(e); EditorApplication.isPlaying = false; }
         }
     }
@@ -332,8 +343,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 PlaylistBaker.BakeLoaded();
                 foreach (var setup in UnityEngine.Object.FindObjectsOfType<PlaylistSetup>(true))
                 {
-                    if (setup.player == null && setup.view != null && setup.view.adapter == null) continue;
-                    string problem = PlaylistConnections.Validate(setup);
+                    string problem = PlaylistBaker.ConnectionProblem(setup);
                     if (problem != null) { Debug.LogError("[CVP] " + setup.name + ": " + problem, setup); return false; }
                 }
                 return true;
