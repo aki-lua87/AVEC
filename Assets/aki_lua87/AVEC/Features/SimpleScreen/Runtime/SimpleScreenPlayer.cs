@@ -4,6 +4,7 @@ using VRC.SDKBase;
 using VRC.SDK3.Components.Video;
 using VRC.SDK3.Video.Components.AVPro;
 using VRC.SDK3.UdonNetworkCalling;
+using aki_lua87.CommonVideoPlaylist;
 
 namespace aki_lua87.AVEC.SimpleScreen
 {
@@ -93,54 +94,54 @@ namespace aki_lua87.AVEC.SimpleScreen
         }
         public int _Load(VRCUrl url)
         {
-            if (NetworkCalling.InNetworkCall || !_Available()) return 0;
-            if (VRCUrl.IsNullOrEmpty(url)) return 3;
+            if (NetworkCalling.InNetworkCall || !_Available()) return PlaylistResult.Unavailable;
+            if (VRCUrl.IsNullOrEmpty(url)) return PlaylistResult.Invalid;
             string raw = url.Get();
-            if (raw.Length > 2048 || (!raw.StartsWith("https://") && !raw.StartsWith("http://"))) return 3;
+            if (raw.Length > 2048 || (!raw.StartsWith("https://") && !raw.StartsWith("http://"))) return PlaylistResult.Invalid;
             // VRChat rate limits URL loads. Do not take ownership on a rejected request.
-            if (Time.realtimeSinceStartup - lastRequest < 5.1f || Time.realtimeSinceStartup - lastLoad < 5.1f) return 7;
-            if (!_TakeControl()) return 2;
+            if (Time.realtimeSinceStartup - lastRequest < 5.1f || Time.realtimeSinceStartup - lastLoad < 5.1f) return PlaylistResult.Busy;
+            if (!_TakeControl()) return PlaylistResult.Denied;
             lastRequest = Time.realtimeSinceStartup;
             currentUrl = url; mediaRevision++; transport = 1;
             anchorPosition = 0f; anchorTime = Networking.GetServerTimeInSeconds();
             Commit(); ApplyTransport();
-            return 1;
+            return PlaylistResult.Ok;
         }
         public int _Pause(bool pause)
         {
-            if (NetworkCalling.InNetworkCall || !_Ready()) return 4;
-            if (!_TakeControl()) return 2;
+            if (NetworkCalling.InNetworkCall || !_Ready()) return PlaylistResult.NoTarget;
+            if (!_TakeControl()) return PlaylistResult.Denied;
             anchorPosition = TargetPosition(); anchorTime = Networking.GetServerTimeInSeconds();
             transport = (byte)(pause ? 3 : 2);
-            Commit(); ApplyTransport(); return 1;
+            Commit(); ApplyTransport(); return PlaylistResult.Ok;
         }
         public int _Stop()
         {
-            if (NetworkCalling.InNetworkCall || !_Available()) return 0;
-            if (!_TakeControl()) return 2;
+            if (NetworkCalling.InNetworkCall || !_Available()) return PlaylistResult.Unavailable;
+            if (!_TakeControl()) return PlaylistResult.Denied;
             transport = 0; currentUrl = VRCUrl.Empty; mediaRevision++;
-            anchorPosition = 0f; Commit(); ApplyTransport(); return 1;
+            anchorPosition = 0f; Commit(); ApplyTransport(); return PlaylistResult.Ok;
         }
         public int _Seek(float fraction)
         {
-            if (NetworkCalling.InNetworkCall || !_Seekable()) return 4;
-            if (!_TakeControl()) return 2;
+            if (NetworkCalling.InNetworkCall || !_Seekable()) return PlaylistResult.NoTarget;
+            if (!_TakeControl()) return PlaylistResult.Denied;
             anchorPosition = Mathf.Clamp01(fraction) * Mathf.Max(0f, _Duration() - .1f);
             anchorTime = Networking.GetServerTimeInSeconds();
-            Commit(); Align(true); NotifyState(); return 1;
+            Commit(); Align(true); NotifyState(); return PlaylistResult.Ok;
         }
         public int _Restart()
         {
-            if (NetworkCalling.InNetworkCall || !_Seekable()) return 4;
-            if (!_TakeControl()) return 2;
+            if (NetworkCalling.InNetworkCall || !_Seekable()) return PlaylistResult.NoTarget;
+            if (!_TakeControl()) return PlaylistResult.Denied;
             anchorPosition = 0f; anchorTime = Networking.GetServerTimeInSeconds(); transport = 2;
-            Commit(); ApplyTransport(); Align(true); return 1;
+            Commit(); ApplyTransport(); Align(true); return PlaylistResult.Ok;
         }
         public int _SetRepeat(bool value)
         {
-            if (value && ready && !_Seekable()) return 4;
-            if (NetworkCalling.InNetworkCall || !_TakeControl()) return 2;
-            repeat = value; Commit(); NotifyState(); return 1;
+            if (value && ready && !_Seekable()) return PlaylistResult.NoTarget;
+            if (NetworkCalling.InNetworkCall || !_TakeControl()) return PlaylistResult.Denied;
+            repeat = value; Commit(); NotifyState(); return PlaylistResult.Ok;
         }
         public void _SetVolume(float value)
         {
@@ -267,11 +268,11 @@ namespace aki_lua87.AVEC.SimpleScreen
         }
         public int _Resync()
         {
-            if (NetworkCalling.InNetworkCall || !_Available()) return 0;
-            if (!_Ready() || !_Seekable()) return 4;
+            if (NetworkCalling.InNetworkCall || !_Available()) return PlaylistResult.Unavailable;
+            if (!_Ready() || !_Seekable()) return PlaylistResult.NoTarget;
             Align(true);
             NotifyState();
-            return 1;
+            return PlaylistResult.Ok;
         }
         public override void OnVideoStart() { if (ready) { _ApplyAudio(); NotifyState(); } }
         public override void OnVideoEnd()

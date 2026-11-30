@@ -12,23 +12,23 @@ namespace aki_lua87.CommonGestureRemote
         public Renderer[] screens = new Renderer[0];
         public Graphic[] screenGraphics = new Graphic[0];
         public virtual bool _CanStep() { return false; }
-        public virtual int _StepNative(int direction) { return 4; }
+        public virtual int _StepNative(int direction) { return RemoteResult.NoTarget; }
         public virtual bool _Ready() { return false; }
         public virtual float _GetVolume() { return -1f; }
         public virtual void _SetVolume(float value) { }
         public virtual bool _GetMute() { return false; }
         public virtual void _SetMute(bool value) { }
-        public virtual int _Playback(int action) { return 5; }
+        public virtual int _Playback(int action) { return RemoteResult.Unsupported; }
         // Optional bridge implemented by the Playlist extension, preserving package independence.
         public virtual void _NotifyPlayerStateChanged() { }
         public virtual int _Execute(int action, float amount)
         {
-            if (NetworkCalling.InNetworkCall || !_Ready()) return 0;
+            if (NetworkCalling.InNetworkCall || !_Ready()) return RemoteResult.Unavailable;
             if (action == RemoteActionIds.VolumeUp || action == RemoteActionIds.VolumeDown || action == RemoteActionIds.MuteToggle)
             {
                 if (action == RemoteActionIds.MuteToggle) _SetMute(!_GetMute());
                 else _SetVolume(Mathf.Clamp01(_GetVolume() + (action == RemoteActionIds.VolumeUp ? amount : -amount)));
-                return 1;
+                return RemoteResult.Ok;
             }
             return _Playback(action);
         }

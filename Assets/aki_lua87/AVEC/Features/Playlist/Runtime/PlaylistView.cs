@@ -232,9 +232,9 @@ namespace aki_lua87.CommonVideoPlaylist
         public void _SubmitUserUrl()
         {
             if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !enableUserList || userUrlInput == null) return;
-            int result = localUserData == null ? 6 : localUserData._Add(userUrlInput.GetUrl(), userTitleResolver);
-            SetStatus(result == 1 ? "保存リストに追加しました" : result == 6 ? "保存データの読み込み完了をお待ちください" : result == 8 ? "このURLは登録済みです" : result == 5 ? "保存リストは最大32件です" : result == 9 ? "保存容量が不足しています。項目を削除してください" : "2048文字以内のhttp(s)の動画URLを入力してください");
-            if (result == 1) { userUrlInput.SetUrl(VRCUrl.Empty); _CloseUserAdd(); }
+            int result = localUserData == null ? PlaylistResult.Restoring : localUserData._Add(userUrlInput.GetUrl(), userTitleResolver);
+            SetStatus(result == PlaylistResult.Ok ? "保存リストに追加しました" : result == PlaylistResult.Restoring ? "保存データの読み込み完了をお待ちください" : result == PlaylistResult.Duplicate ? "このURLは登録済みです" : result == PlaylistResult.Full ? "保存リストは最大32件です" : result == PlaylistResult.StorageFull ? "保存容量が不足しています。項目を削除してください" : "2048文字以内のhttp(s)の動画URLを入力してください");
+            if (result == PlaylistResult.Ok) { userUrlInput.SetUrl(VRCUrl.Empty); _CloseUserAdd(); }
             _RefreshUserList();
         }
         public void _ClickUserSlot(int slot)
@@ -428,9 +428,9 @@ namespace aki_lua87.CommonVideoPlaylist
         public void _EnqueueVideo(int index)
         {
             if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !enableQueue) return;
-            int result = adapter == null ? 0 : adapter._EnqueueFrom(this, index);
-            SetStatus(result == 1 ? "キューに追加しました" : result == 2 ? "操作権限がありません" : result == 5 ? "キューは最大32件です" : "キューへ追加できません。接続先・URLを確認してください。");
-            if (result == 1) _CloseHistoryUrl();
+            int result = adapter == null ? PlaylistResult.Unavailable : adapter._EnqueueFrom(this, index);
+            SetStatus(result == PlaylistResult.Ok ? "キューに追加しました" : result == PlaylistResult.Denied ? "操作権限がありません" : result == PlaylistResult.Full ? "キューは最大32件です" : "キューへ追加できません。接続先・URLを確認してください。");
+            if (result == PlaylistResult.Ok) _CloseHistoryUrl();
             _RefreshQueue();
         }
         public void _ToggleQueue()
@@ -465,9 +465,9 @@ namespace aki_lua87.CommonVideoPlaylist
         public void _SubmitQueueUrl()
         {
             if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !enableQueue || queueUrlInput == null) return;
-            int result = adapter == null ? 0 : adapter._EnqueueUrl(queueUrlInput.GetUrl());
-            SetStatus(result == 1 ? "キューに追加しました" : result == 2 ? "操作権限がありません" : result == 5 ? "キューは最大32件です" : "http(s)の動画URLを入力してください");
-            if (result == 1) { queueUrlInput.SetUrl(VRCUrl.Empty); _CloseQueueAdd(); }
+            int result = adapter == null ? PlaylistResult.Unavailable : adapter._EnqueueUrl(queueUrlInput.GetUrl());
+            SetStatus(result == PlaylistResult.Ok ? "キューに追加しました" : result == PlaylistResult.Denied ? "操作権限がありません" : result == PlaylistResult.Full ? "キューは最大32件です" : "http(s)の動画URLを入力してください");
+            if (result == PlaylistResult.Ok) { queueUrlInput.SetUrl(VRCUrl.Empty); _CloseQueueAdd(); }
             _RefreshQueue();
         }
         public void _QueueNextPage() { if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall) return; queuePage++; _RefreshQueue(); }
@@ -475,28 +475,28 @@ namespace aki_lua87.CommonVideoPlaylist
         public void _ClearQueue()
         {
             if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !enableQueue) return;
-            int result = adapter == null ? 0 : adapter._ClearQueue();
-            SetStatus(result == 1 ? "待機中のキューを消去しました" : result == 2 ? "操作権限がありません" : "接続先を確認してください");
+            int result = adapter == null ? PlaylistResult.Unavailable : adapter._ClearQueue();
+            SetStatus(result == PlaylistResult.Ok ? "待機中のキューを消去しました" : result == PlaylistResult.Denied ? "操作権限がありません" : "接続先を確認してください");
             _RefreshQueue();
         }
         public void _StartQueuedPlayback()
         {
             if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !enableQueue) return;
-            int result = adapter == null ? 0 : adapter._PlayQueueNext();
-            SetStatus(result == 1 ? "キューの再生を要求しました" : result == 2 ? "操作権限がありません" : result == 7 ? "読み込み間隔を空けて再試行してください" : result == 4 ? "キューは空です" : "接続先を確認してください");
+            int result = adapter == null ? PlaylistResult.Unavailable : adapter._PlayQueueNext();
+            SetStatus(result == PlaylistResult.Ok ? "キューの再生を要求しました" : result == PlaylistResult.Denied ? "操作権限がありません" : result == PlaylistResult.Busy ? "読み込み間隔を空けて再試行してください" : result == PlaylistResult.NoTarget ? "キューは空です" : "接続先を確認してください");
         }
         public void _RemoveQueueSlot(int slot)
         {
             if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !enableQueue || queueLabels.Length == 0) return;
-            int result = adapter == null ? 0 : adapter._RemoveQueued(queuePage * queueLabels.Length + slot);
-            SetStatus(result == 1 ? (adapter._QueueAdvancePending() ? "削除しました。読み込み制限の解除後に次の動画へ進みます" : "キューから削除しました") : result == 2 ? "操作権限がありません" : "接続先を確認してください");
+            int result = adapter == null ? PlaylistResult.Unavailable : adapter._RemoveQueued(queuePage * queueLabels.Length + slot);
+            SetStatus(result == PlaylistResult.Ok ? (adapter._QueueAdvancePending() ? "削除しました。読み込み制限の解除後に次の動画へ進みます" : "キューから削除しました") : result == PlaylistResult.Denied ? "操作権限がありません" : "接続先を確認してください");
             _RefreshQueue();
         }
         public void _SkipQueuedPlayback()
         {
             if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !enableQueue) return;
-            int result = adapter == null ? 0 : adapter._SkipToNextQueued();
-            SetStatus(result == 1 ? (adapter._QueueAdvancePending() ? "現在の動画を終了しました。読み込み制限の解除後に次へ進みます" : adapter._QueueCount() == 0 ? "最後のキューの再生を終了しました" : "次のキューの再生を要求しました") : result == 2 ? "操作権限がありません" : result == 4 ? "次に再生するキューがありません" : result == 7 ? "動画を読み込み中です。読み込み後に再試行してください" : "接続先を確認してください");
+            int result = adapter == null ? PlaylistResult.Unavailable : adapter._SkipToNextQueued();
+            SetStatus(result == PlaylistResult.Ok ? (adapter._QueueAdvancePending() ? "現在の動画を終了しました。読み込み制限の解除後に次へ進みます" : adapter._QueueCount() == 0 ? "最後のキューの再生を終了しました" : "次のキューの再生を要求しました") : result == PlaylistResult.Denied ? "操作権限がありません" : result == PlaylistResult.NoTarget ? "次に再生するキューがありません" : result == PlaylistResult.Busy ? "動画を読み込み中です。読み込み後に再試行してください" : "接続先を確認してください");
             _RefreshQueue();
         }
         public void _RefreshQueue()
@@ -573,8 +573,8 @@ namespace aki_lua87.CommonVideoPlaylist
             if (detailVideo >= 0) { PlayVideo(detailVideo); return; }
             RefreshSavedDetailTitle();
             int result = adapter._PlayUserUrl(detailPlaybackUrl, detailName);
-            SetStatus(result == 1 ? "再生を要求しました" : result == 2 ? "操作権限がありません" : result == 7 ? "読み込み間隔を空けて再試行してください" : "接続先・URLを確認してください");
-            if (result == 1) _CloseHistoryUrl();
+            SetStatus(result == PlaylistResult.Ok ? "再生を要求しました" : result == PlaylistResult.Denied ? "操作権限がありません" : result == PlaylistResult.Busy ? "読み込み間隔を空けて再試行してください" : "接続先・URLを確認してください");
+            if (result == PlaylistResult.Ok) _CloseHistoryUrl();
         }
         public void _EnqueueDetails()
         {
@@ -582,8 +582,8 @@ namespace aki_lua87.CommonVideoPlaylist
             if (detailVideo >= 0) { _EnqueueVideo(detailVideo); return; }
             RefreshSavedDetailTitle();
             int result = adapter._EnqueueTitledUrl(detailPlaybackUrl, detailName);
-            SetStatus(result == 1 ? "キューに追加しました" : result == 2 ? "操作権限がありません" : result == 5 ? "キューは最大32件です" : "キューへ追加できませんでした");
-            if (result == 1) _CloseHistoryUrl();
+            SetStatus(result == PlaylistResult.Ok ? "キューに追加しました" : result == PlaylistResult.Denied ? "操作権限がありません" : result == PlaylistResult.Full ? "キューは最大32件です" : "キューへ追加できませんでした");
+            if (result == PlaylistResult.Ok) _CloseHistoryUrl();
         }
         // Metadata can arrive while the details screen is already open.
         private void RefreshSavedDetailTitle()
@@ -640,9 +640,9 @@ namespace aki_lua87.CommonVideoPlaylist
             int index = -1;
             for (int i = 0; i < localUserData._Count(); i++)
                 if (localUserData._Url(i).Get() == detailPlaybackUrl.Get()) { index = i; break; }
-            int result = index < 0 ? 3 : localUserData._Remove(index);
-            if (result == 1) { _CloseHistoryUrl(); _RefreshUserList(); }
-            SetStatus(result == 1 ? "保存リストから削除しました" : result == 6 ? "保存データの読み込み完了をお待ちください" : "この動画はリストにありません");
+            int result = index < 0 ? PlaylistResult.Invalid : localUserData._Remove(index);
+            if (result == PlaylistResult.Ok) { _CloseHistoryUrl(); _RefreshUserList(); }
+            SetStatus(result == PlaylistResult.Ok ? "保存リストから削除しました" : result == PlaylistResult.Restoring ? "保存データの読み込み完了をお待ちください" : "この動画はリストにありません");
         }
         public void _FocusHistoryUrl()
         {
@@ -903,15 +903,15 @@ namespace aki_lua87.CommonVideoPlaylist
         public void _ChangeVolume()
         {
             if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || volumeSlider == null) return;
-            int result = adapter == null ? 0 : adapter._ChangeLocalVolume(Mathf.Clamp01(volumeSlider.value));
-            if (result != 1) SetStatus("音量を変更できません。接続先を確認してください");
+            int result = adapter == null ? PlaylistResult.Unavailable : adapter._ChangeLocalVolume(Mathf.Clamp01(volumeSlider.value));
+            if (result != PlaylistResult.Ok) SetStatus("音量を変更できません。接続先を確認してください");
             _RefreshVolume();
         }
         public void _ToggleMute()
         {
             if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall) return;
-            int result = adapter == null ? 0 : adapter._ChangeLocalMute(!adapter._GetMute());
-            SetStatus(result == 1 ? (adapter._GetMute() ? "ミュートしました" : "ミュートを解除しました") : result == 2 ? "操作権限がありません" : "接続先を確認してください");
+            int result = adapter == null ? PlaylistResult.Unavailable : adapter._ChangeLocalMute(!adapter._GetMute());
+            SetStatus(result == PlaylistResult.Ok ? (adapter._GetMute() ? "ミュートしました" : "ミュートを解除しました") : result == PlaylistResult.Denied ? "操作権限がありません" : "接続先を確認してください");
             _RefreshVolume();
         }
         public void _TogglePlayback()
@@ -923,14 +923,14 @@ namespace aki_lua87.CommonVideoPlaylist
         public void _StopPlayback()
         {
             if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall) return;
-            int result = adapter == null ? 0 : adapter._ChangeLocalPlayback(true);
-            SetStatus(result == 1 ? "一時停止を要求しました" : result == 2 ? "操作権限がありません" : "接続先を確認してください");
+            int result = adapter == null ? PlaylistResult.Unavailable : adapter._ChangeLocalPlayback(true);
+            SetStatus(result == PlaylistResult.Ok ? "一時停止を要求しました" : result == PlaylistResult.Denied ? "操作権限がありません" : "接続先を確認してください");
         }
         public void _StartPlayback()
         {
             if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall) return;
-            int result = adapter == null ? 0 : adapter._ChangeLocalPlayback(false);
-            SetStatus(result == 1 ? "再開を要求しました" : result == 2 ? "操作権限がありません" : result == 4 ? "再開できる動画がありません。動画を選択してください" : "接続先を確認してください");
+            int result = adapter == null ? PlaylistResult.Unavailable : adapter._ChangeLocalPlayback(false);
+            SetStatus(result == PlaylistResult.Ok ? "再開を要求しました" : result == PlaylistResult.Denied ? "操作権限がありません" : result == PlaylistResult.NoTarget ? "再開できる動画がありません。動画を選択してください" : "接続先を確認してください");
         }
 
         public void _SelectTab(int index)
@@ -1011,9 +1011,9 @@ namespace aki_lua87.CommonVideoPlaylist
             if (!raw.StartsWith("https://") && !raw.StartsWith("http://")) { SetStatus("Use an HTTP(S) URL / URLを確認してください"); return; }
             if (adapter == null || !adapter._Available()) { SetStatus("Not connected / 接続先が無効です"); return; }
             int result = adapter._PlayFrom(this, index);
-            if (result != 1)
+            if (result != PlaylistResult.Ok)
             {
-                SetStatus(result == 2 ? "Permission denied / 操作権限がありません" : result == 3 ? "URL rejected / URLが非対応です" : "Player unavailable / 接続先が無効です");
+                SetStatus(result == PlaylistResult.Denied ? "Permission denied / 操作権限がありません" : result == PlaylistResult.Invalid ? "URL rejected / URLが非対応です" : "Player unavailable / 接続先が無効です");
                 return;
             }
             _CloseHistoryUrl();
@@ -1045,10 +1045,10 @@ namespace aki_lua87.CommonVideoPlaylist
         public int _SelectedTab() { return selectedTab < 0 ? 0 : selectedTab; }
         public int _StepTab(int direction)
         {
-            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || tabNames == null || tabNames.Length == 0) return 4;
+            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || tabNames == null || tabNames.Length == 0) return PlaylistResult.NoTarget;
             int next = (_SelectedTab() + (direction < 0 ? -1 : 1) + tabNames.Length) % tabNames.Length;
             _SelectTab(next);
-            return 1;
+            return PlaylistResult.Ok;
         }
         public void _RefreshPlaybackMode()
         {
@@ -1061,8 +1061,8 @@ namespace aki_lua87.CommonVideoPlaylist
         public void _TogglePlaybackMode()
         {
             if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall) return;
-            int result = adapter == null ? 0 : adapter._TogglePlaybackMode(this, selectedTab);
-            if (result != 1) SetStatus(result == 2 ? "操作権限がありません" : "接続先を確認してください");
+            int result = adapter == null ? PlaylistResult.Unavailable : adapter._TogglePlaybackMode(this, selectedTab);
+            if (result != PlaylistResult.Ok) SetStatus(result == PlaylistResult.Denied ? "操作権限がありません" : "接続先を確認してください");
             else SetStatus("再生順を変更しました。再生中の動画はそのまま、次の動画から反映します。");
             _RefreshPlaybackMode();
         }

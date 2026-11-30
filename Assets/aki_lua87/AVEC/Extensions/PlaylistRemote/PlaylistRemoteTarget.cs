@@ -17,9 +17,9 @@ namespace aki_lua87.CommonGestureRemote
         }
         public override int _Execute(int action, float amount)
         {
-            if (NetworkCalling.InNetworkCall) return 0;
-            if (action == RemoteActionIds.SummonTablet) return tablet == null ? 4 : tablet._Summon();
-            if (!_Ready()) return 0;
+            if (NetworkCalling.InNetworkCall) return RemoteResult.Unavailable;
+            if (action == RemoteActionIds.SummonTablet) return tablet == null ? RemoteResult.NoTarget : tablet._Summon();
+            if (!_Ready()) return RemoteResult.Unavailable;
             if (action == RemoteActionIds.NextVideo || action == RemoteActionIds.PreviousVideo)
                 return view.adapter._StepVideo(view, action == RemoteActionIds.NextVideo ? 1 : -1);
             if (action == RemoteActionIds.TogglePlaybackMode) return view.adapter._TogglePlaybackMode(view, view._SelectedTab());
@@ -28,7 +28,7 @@ namespace aki_lua87.CommonGestureRemote
                 return view.adapter._SetPlaybackMode(view, action == RemoteActionIds.OrderedPlayback ? 0 : action == RemoteActionIds.ShufflePlayback ? 1 : 2);
             if (action == RemoteActionIds.NextTab || action == RemoteActionIds.PreviousTab)
                 return view._StepTab(action == RemoteActionIds.NextTab ? 1 : -1);
-            return 5;
+            return RemoteResult.Unsupported;
         }
     }
 }

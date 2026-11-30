@@ -46,17 +46,17 @@ namespace aki_lua87.CommonVideoPlaylist
         // 1 added; 3 invalid; 5 full; 6 restoring; 8 duplicate; 9 storage budget.
         public int _Add(VRCUrl source, PlaylistTitleResolver resolver)
         {
-            if (NetworkCalling.InNetworkCall || !_Ready()) return 6;
-            if (VRCUrl.IsNullOrEmpty(source)) return 3;
+            if (NetworkCalling.InNetworkCall || !_Ready()) return PlaylistResult.Restoring;
+            if (VRCUrl.IsNullOrEmpty(source)) return PlaylistResult.Invalid;
             string raw = source.Get();
-            if ((!raw.StartsWith("https://") && !raw.StartsWith("http://")) || raw.Length > 2048) return 3;
+            if ((!raw.StartsWith("https://") && !raw.StartsWith("http://")) || raw.Length > 2048) return PlaylistResult.Invalid;
             int count = _Count();
-            for (int i = 0; i < count; i++) if (!VRCUrl.IsNullOrEmpty(savedUrls[i]) && savedUrls[i].Get() == raw) return 8;
-            if (count >= 32) return 5;
+            for (int i = 0; i < count; i++) if (!VRCUrl.IsNullOrEmpty(savedUrls[i]) && savedUrls[i].Get() == raw) return PlaylistResult.Duplicate;
+            if (count >= 32) return PlaylistResult.Full;
             // Conservative uncompressed budget leaves room for other persistent world features.
             int budget = 1024 + raw.Length * 4 + 1024;
             for (int i = 0; i < count; i++) budget += (VRCUrl.IsNullOrEmpty(savedUrls[i]) ? 0 : savedUrls[i].Get().Length * 4) + 1024;
-            if (storageExceeded || budget > 48 * 1024) return 9;
+            if (storageExceeded || budget > 48 * 1024) return PlaylistResult.StorageFull;
             var urls = new VRCUrl[count + 1]; var titles = new string[count + 1]; var ids = new int[count + 1];
             for (int i = 0; i < count; i++) { urls[i] = savedUrls[i]; titles[i] = savedTitles != null && i < savedTitles.Length ? savedTitles[i] : ""; ids[i] = savedIds != null && i < savedIds.Length ? savedIds[i] : 0; }
             int id = nextId; nextId++;
@@ -64,12 +64,12 @@ namespace aki_lua87.CommonVideoPlaylist
             savedUrls = urls; savedTitles = titles; savedIds = ids;
             Commit();
             if (resolver != null) resolver._Resolve(source, this, id);
-            return 1;
+            return PlaylistResult.Ok;
         }
         public int _Remove(int index)
         {
-            if (NetworkCalling.InNetworkCall || !_Ready()) return 6;
-            int count = _Count(); if (index < 0 || index >= count) return 3;
+            if (NetworkCalling.InNetworkCall || !_Ready()) return PlaylistResult.Restoring;
+            int count = _Count(); if (index < 0 || index >= count) return PlaylistResult.Invalid;
             var urls = new VRCUrl[count - 1]; var titles = new string[count - 1]; var ids = new int[count - 1];
             int target = 0;
             for (int i = 0; i < count; i++)
@@ -80,7 +80,7 @@ namespace aki_lua87.CommonVideoPlaylist
             }
             savedUrls = urls; savedTitles = titles; savedIds = ids;
             storageExceeded = false;
-            Commit(); return 1;
+            Commit(); return PlaylistResult.Ok;
         }
         public void _SetTitle(int id, VRCUrl source, string value)
         {

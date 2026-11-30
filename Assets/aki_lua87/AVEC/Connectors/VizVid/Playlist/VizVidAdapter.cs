@@ -12,25 +12,25 @@ namespace aki_lua87.CommonVideoPlaylist
         public override float _GetVolume() { return !_Available() ? -1f : player.core.Volume; }
         public override int _SetVolume(float value)
         {
-            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !_Available()) return 0;
-            player.core.Volume = UnityEngine.Mathf.Clamp01(value); return 1;
+            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !_Available()) return PlaylistResult.Unavailable;
+            player.core.Volume = UnityEngine.Mathf.Clamp01(value); return PlaylistResult.Ok;
         }
         public override bool _IsPlaybackRunning() { return _Available() && player.core.IsPlaying; }
         public override bool _GetMute() { return _Available() && player.core.Muted; }
         public override int _SetMute(bool value)
         {
-            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !_Available()) return 0;
+            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !_Available()) return PlaylistResult.Unavailable;
             player.core.Muted = value;
-            return 1;
+            return PlaylistResult.Ok;
         }
         public override int _ControlPlayback(bool stop)
         {
-            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !_Available()) return 0;
-            if (!stop && !player.core.IsReady) return 4;
-            if (!_AcquireSequenceControl()) return 2;
-            if (!player.core.IsReady) return 4;
+            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !_Available()) return PlaylistResult.Unavailable;
+            if (!stop && !player.core.IsReady) return PlaylistResult.NoTarget;
+            if (!_AcquireSequenceControl()) return PlaylistResult.Denied;
+            if (!player.core.IsReady) return PlaylistResult.NoTarget;
             if (stop) player._Pause(); else player._Play();
-            return 1;
+            return PlaylistResult.Ok;
         }
         private void Start()
         {
@@ -64,11 +64,11 @@ namespace aki_lua87.CommonVideoPlaylist
         }
         public override int _Request(VRCUrl url, string title)
         {
-            if (!_Available() || !Utilities.IsValid(Networking.LocalPlayer)) return 0;
-            if (VRCUrl.IsNullOrEmpty(url) || playerIndex == 0 || playerIndex > player.core.PlayerNames.Length) return 3;
-            if (player.Locked) return 2;
+            if (!_Available() || !Utilities.IsValid(Networking.LocalPlayer)) return PlaylistResult.Unavailable;
+            if (VRCUrl.IsNullOrEmpty(url) || playerIndex == 0 || playerIndex > player.core.PlayerNames.Length) return PlaylistResult.Invalid;
+            if (player.Locked) return PlaylistResult.Denied;
             player.PlayUrl(url, url, title, playerIndex);
-            return 1;
+            return PlaylistResult.Ok;
         }
     }
 }

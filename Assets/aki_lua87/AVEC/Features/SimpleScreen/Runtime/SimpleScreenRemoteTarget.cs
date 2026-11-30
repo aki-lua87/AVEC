@@ -15,13 +15,13 @@ namespace aki_lua87.AVEC.SimpleScreen
         public override void _SetMute(bool value) { if (!NetworkCalling.InNetworkCall && player != null) player._SetMute(value); }
         public override int _Playback(int action)
         {
-            if (NetworkCalling.InNetworkCall || !_Ready()) return 0;
+            if (NetworkCalling.InNetworkCall || !_Ready()) return RemoteResult.Unavailable;
             if (action == RemoteActionIds.PlaybackToggle) action = player._Playing() ? RemoteActionIds.Pause : RemoteActionIds.Resume;
             if (action == RemoteActionIds.StopPlayback) return player._Stop();
             if (action == RemoteActionIds.Pause || action == RemoteActionIds.Resume) return player._Pause(action == RemoteActionIds.Pause);
             if (action == RemoteActionIds.Restart) return player._Restart();
             if (action == RemoteActionIds.RepeatToggle || action == RemoteActionIds.RepeatOne) return player._SetRepeat(action == RemoteActionIds.RepeatOne || !player._Repeat());
-            return 5;
+            return RemoteResult.Unsupported;
         }
     }
 }

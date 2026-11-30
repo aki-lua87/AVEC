@@ -17,12 +17,12 @@ namespace aki_lua87.CommonGestureRemote
         public override bool _CanStep() { return nativePlaylist != null && nativeVideoCount > 0; }
         public override int _StepNative(int direction)
         {
-            if (NetworkCalling.InNetworkCall || !_Ready() || !_CanStep()) return 4;
-            if (player.IsLock && !Networking.IsMaster) return 2;
-            if (!Utilities.IsValid(Networking.LocalPlayer)) return 0;
+            if (NetworkCalling.InNetworkCall || !_Ready() || !_CanStep()) return RemoteResult.NoTarget;
+            if (player.IsLock && !Networking.IsMaster) return RemoteResult.Denied;
+            if (!Utilities.IsValid(Networking.LocalPlayer)) return RemoteResult.Unavailable;
             int index = nativePlaylist.NowPlayingFlag ? nativePlaylist.NowPlaylingItemIndex : -1;
             int next = index < 0 ? (direction < 0 ? nativeVideoCount - 1 : 0) : (index + (direction < 0 ? -1 : 1) + nativeVideoCount) % nativeVideoCount;
-            nativePlaylist.PlayVideo(next); return 1;
+            nativePlaylist.PlayVideo(next); return RemoteResult.Ok;
         }
         // KineL's own volume UI writes AudioSource.volume with UnityEvents.
         public AudioSource[] audioSources = new AudioSource[0];
@@ -52,25 +52,25 @@ namespace aki_lua87.CommonGestureRemote
         }
         public override int _Playback(int action)
         {
-            if (NetworkCalling.InNetworkCall || !_Ready() || !Utilities.IsValid(Networking.LocalPlayer)) return 0;
+            if (NetworkCalling.InNetworkCall || !_Ready() || !Utilities.IsValid(Networking.LocalPlayer)) return RemoteResult.Unavailable;
             if (action == RemoteActionIds.PlaybackToggle) action = player.IsPause ? RemoteActionIds.Resume : RemoteActionIds.Pause;
-            if (action != RemoteActionIds.StopPlayback && action != RemoteActionIds.Pause && action != RemoteActionIds.Resume && action != RemoteActionIds.RepeatToggle && action != RemoteActionIds.Restart && action != RemoteActionIds.RepeatOne) return 5;
-            if ((action == RemoteActionIds.Pause || action == RemoteActionIds.Resume || action == RemoteActionIds.Restart) && !player.IsPlaying && !player.IsPause) return 4;
+            if (action != RemoteActionIds.StopPlayback && action != RemoteActionIds.Pause && action != RemoteActionIds.Resume && action != RemoteActionIds.RepeatToggle && action != RemoteActionIds.Restart && action != RemoteActionIds.RepeatOne) return RemoteResult.Unsupported;
+            if ((action == RemoteActionIds.Pause || action == RemoteActionIds.Resume || action == RemoteActionIds.Restart) && !player.IsPlaying && !player.IsPause) return RemoteResult.NoTarget;
             if (action == RemoteActionIds.Restart) {
                 float duration = player.GetVideoPlayerController().GetCurrentVideoPlayer().GetDuration();
-                if (duration <= 0 || float.IsInfinity(duration) || float.IsNaN(duration)) return 4;
+                if (duration <= 0 || float.IsInfinity(duration) || float.IsNaN(duration)) return RemoteResult.NoTarget;
             }
-            if (player.IsLock && !Networking.IsMaster) return 2;
+            if (player.IsLock && !Networking.IsMaster) return RemoteResult.Denied;
             // KineL.Play resets the clock when called during playback.
-            if ((action == RemoteActionIds.Resume && player.IsPlaying) || (action == RemoteActionIds.Pause && player.IsPause)) return 1;
+            if ((action == RemoteActionIds.Resume && player.IsPlaying) || (action == RemoteActionIds.Pause && player.IsPause)) return RemoteResult.Ok;
             player.TakeOwnership();
-            if (!Networking.IsOwner(player.gameObject)) return 2;
+            if (!Networking.IsOwner(player.gameObject)) return RemoteResult.Denied;
             if (action == RemoteActionIds.RepeatToggle || action == RemoteActionIds.RepeatOne) { player.Loop = action == RemoteActionIds.RepeatOne || !player.Loop; player.RequestSerialization(); }
             else if (action == RemoteActionIds.Restart) { player.SetVideoTime(0f); player.Play(); }
             else if (action == RemoteActionIds.StopPlayback) player.ResetGlobal();
             else if (action == RemoteActionIds.Pause) player.Pause();
             else player.Play();
-            return 1;
+            return RemoteResult.Ok;
         }
     }
 }

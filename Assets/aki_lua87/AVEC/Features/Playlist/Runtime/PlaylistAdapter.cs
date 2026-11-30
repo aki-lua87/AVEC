@@ -69,21 +69,21 @@ namespace aki_lua87.CommonVideoPlaylist
         }
         public int _ChangeLocalVolume(float value)
         {
-            if (NetworkCalling.InNetworkCall) return 0;
+            if (NetworkCalling.InNetworkCall) return PlaylistResult.Unavailable;
             int result = _SetVolume(value);
             _NotifyLocalStateChanged();
             return result;
         }
         public int _ChangeLocalMute(bool value)
         {
-            if (NetworkCalling.InNetworkCall) return 0;
+            if (NetworkCalling.InNetworkCall) return PlaylistResult.Unavailable;
             int result = _SetMute(value);
             _NotifyLocalStateChanged();
             return result;
         }
         public int _ChangeLocalPlayback(bool pause)
         {
-            if (NetworkCalling.InNetworkCall) return 0;
+            if (NetworkCalling.InNetworkCall) return PlaylistResult.Unavailable;
             int result = _ControlPlayback(pause);
             _NotifyLocalStateChanged();
             return result;
@@ -255,31 +255,31 @@ namespace aki_lua87.CommonVideoPlaylist
         }
         public int _PlayHistory(int index)
         {
-            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return 0;
-            if (index < 0 || index >= historyUrls.Length) return 4;
+            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return PlaylistResult.Unavailable;
+            if (index < 0 || index >= historyUrls.Length) return PlaylistResult.NoTarget;
             return _PlayUserUrl(historyUrls[index], historyTitles[index]);
         }
         public int _PlayUserUrl(VRCUrl url, string title)
         {
-            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return 0;
-            if (VRCUrl.IsNullOrEmpty(url)) return 3;
+            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return PlaylistResult.Unavailable;
+            if (VRCUrl.IsNullOrEmpty(url)) return PlaylistResult.Invalid;
             string raw = url.Get();
-            if ((!raw.StartsWith("https://") && !raw.StartsWith("http://")) || raw.Length > 2048) return 3;
-            if (Time.realtimeSinceStartup - lastLoadTime < 5.1f) return 7;
-            if (!_AcquireSequenceControl() || !CanWrite()) return 2;
+            if ((!raw.StartsWith("https://") && !raw.StartsWith("http://")) || raw.Length > 2048) return PlaylistResult.Invalid;
+            if (Time.realtimeSinceStartup - lastLoadTime < 5.1f) return PlaylistResult.Busy;
+            if (!_AcquireSequenceControl() || !CanWrite()) return PlaylistResult.Denied;
             requesting = true;
             _SetNativeMode(modeOverride == 2 ? 2 : 0);
             if (string.IsNullOrEmpty(title)) title = raw;
             int result = _Request(url, title);
             requesting = false;
-            if (result != 1) return result;
+            if (result != PlaylistResult.Ok) return result;
             queueAdvanceRequested = false;
             FinishQueued();
             cursorView = -1; cursorVideo = -1; queueOnly = true;
             queuePlayingUrl = url; revision++; armed = false; endPending = false;
             queuePlayingTitle = ClipTitle(title);
             playingSubmitter = LocalSubmitter();
-            CommitCursor(); return 1;
+            CommitCursor(); return PlaylistResult.Ok;
         }
         private void RecordHistory()
         {
@@ -319,11 +319,11 @@ namespace aki_lua87.CommonVideoPlaylist
         public abstract bool _AcquireSequenceControl();
         // Optional native controls. Volume is local; playback uses native permissions.
         public virtual float _GetVolume() { return -1f; }
-        public virtual int _SetVolume(float value) { return 0; }
-        public virtual int _ControlPlayback(bool stop) { return 0; }
+        public virtual int _SetVolume(float value) { return PlaylistResult.Unavailable; }
+        public virtual int _ControlPlayback(bool stop) { return PlaylistResult.Unavailable; }
         public virtual bool _IsPlaybackRunning() { return false; }
         public virtual bool _GetMute() { return false; }
-        public virtual int _SetMute(bool value) { return 0; }
+        public virtual int _SetMute(bool value) { return PlaylistResult.Unavailable; }
         public int _QueueCount() { return queueViews.Length; }
         public string _QueueDisplayTitle(int index)
         {
@@ -351,11 +351,11 @@ namespace aki_lua87.CommonVideoPlaylist
         }
         public int _EnqueueFrom(PlaylistView view, int index)
         {
-            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return 0;
+            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return PlaylistResult.Unavailable;
             int source = System.Array.IndexOf(views, view);
-            if (source < 0 || !ValidEntry(view, index)) return 3;
-            if (queueViews.Length >= 32) return 5;
-            if (!_AcquireSequenceControl() || !CanWrite()) return 2;
+            if (source < 0 || !ValidEntry(view, index)) return PlaylistResult.Invalid;
+            if (queueViews.Length >= 32) return PlaylistResult.Full;
+            if (!_AcquireSequenceControl() || !CanWrite()) return PlaylistResult.Denied;
             int length = queueViews.Length;
             var sources = new int[length + 1]; var videos = new int[length + 1];
             System.Array.Copy(queueViews, sources, length); System.Array.Copy(queueVideos, videos, length);
@@ -368,7 +368,7 @@ namespace aki_lua87.CommonVideoPlaylist
             CommitCursor();
             if (VRCUrl.IsNullOrEmpty(_CurrentUrl()) && !_NativeReady())
                 SendCustomEventDelayedSeconds(nameof(_StartQueue), Mathf.Max(.1f, 5.1f - (Time.realtimeSinceStartup - lastLoadTime)));
-            return 1;
+            return PlaylistResult.Ok;
         }
         public int _EnqueueUrl(VRCUrl url)
         {
@@ -376,12 +376,12 @@ namespace aki_lua87.CommonVideoPlaylist
         }
         public int _EnqueueTitledUrl(VRCUrl url, string title)
         {
-            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return 0;
-            if (VRCUrl.IsNullOrEmpty(url)) return 3;
+            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return PlaylistResult.Unavailable;
+            if (VRCUrl.IsNullOrEmpty(url)) return PlaylistResult.Invalid;
             string raw = url.Get();
-            if ((!raw.StartsWith("https://") && !raw.StartsWith("http://")) || raw.Length > 2048) return 3;
-            if (queueViews.Length >= 32) return 5;
-            if (!_AcquireSequenceControl() || !CanWrite()) return 2;
+            if ((!raw.StartsWith("https://") && !raw.StartsWith("http://")) || raw.Length > 2048) return PlaylistResult.Invalid;
+            if (queueViews.Length >= 32) return PlaylistResult.Full;
+            if (!_AcquireSequenceControl() || !CanWrite()) return PlaylistResult.Denied;
             int length = queueViews.Length;
             var sources = new int[length + 1]; var videos = new int[length + 1]; var inputs = new VRCUrl[length + 1];
             System.Array.Copy(queueViews, sources, length); System.Array.Copy(queueVideos, videos, length); System.Array.Copy(queueUrls, inputs, length);
@@ -392,13 +392,13 @@ namespace aki_lua87.CommonVideoPlaylist
             CommitCursor();
             if (VRCUrl.IsNullOrEmpty(_CurrentUrl()) && !_NativeReady())
                 SendCustomEventDelayedSeconds(nameof(_StartQueue), Mathf.Max(.1f, 5.1f - (Time.realtimeSinceStartup - lastLoadTime)));
-            return 1;
+            return PlaylistResult.Ok;
         }
         public int _RemoveQueued(int index)
         {
-            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return 0;
-            if (index < 0 || index >= queueViews.Length) return 3;
-            if (!_AcquireSequenceControl() || !CanWrite()) return 2;
+            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return PlaylistResult.Unavailable;
+            if (index < 0 || index >= queueViews.Length) return PlaylistResult.Invalid;
+            if (!_AcquireSequenceControl() || !CanWrite()) return PlaylistResult.Denied;
             if (index == 0 && queueActive)
             {
                 if (queueViews.Length > 1 && Time.realtimeSinceStartup - lastLoadTime < 5.1f)
@@ -409,13 +409,13 @@ namespace aki_lua87.CommonVideoPlaylist
                     armed = false; endPending = false; cursorView = -1; cursorVideo = -1;
                     queuePlayingUrl = VRCUrl.Empty; queuePlayingTitle = ""; queueOnly = true; revision++;
                     queueAdvanceRequested = true;
-                    CommitCursor(); ScheduleRemovedQueue(); return 1;
+                    CommitCursor(); ScheduleRemovedQueue(); return PlaylistResult.Ok;
                 }
                 int[] oldViews = queueViews; int[] oldVideos = queueVideos;
                 VRCUrl[] oldUrls = queueUrls; string[] oldTitles = queueTitles; string[] oldNames = queueSubmitters;
                 queueActive = false; RemoveQueued(0);
                 int result = queueViews.Length > 0 ? PlayQueued() : _ControlPlayback(true);
-                if (result != 1)
+                if (result != PlaylistResult.Ok)
                 {
                     queueViews = oldViews; queueVideos = oldVideos; queueUrls = oldUrls;
                     queueTitles = oldTitles; queueSubmitters = oldNames; queueActive = true;
@@ -426,17 +426,17 @@ namespace aki_lua87.CommonVideoPlaylist
                     armed = false; endPending = false; cursorView = -1; cursorVideo = -1;
                     queuePlayingUrl = VRCUrl.Empty; queuePlayingTitle = ""; queueOnly = true; revision++;
                 }
-                CommitCursor(); return 1;
+                CommitCursor(); return PlaylistResult.Ok;
             }
-            RemoveQueued(index); CommitCursor(); return 1;
+            RemoveQueued(index); CommitCursor(); return PlaylistResult.Ok;
         }
         public int _ClearQueue()
         {
-            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return 0;
-            if (!_AcquireSequenceControl() || !CanWrite()) return 2;
+            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return PlaylistResult.Unavailable;
+            if (!_AcquireSequenceControl() || !CanWrite()) return PlaylistResult.Denied;
             while (queueViews.Length > (queueActive ? 1 : 0)) RemoveQueued(queueViews.Length - 1);
             if (queueViews.Length == 0) queueAdvanceRequested = false;
-            CommitCursor(); return 1;
+            CommitCursor(); return PlaylistResult.Ok;
         }
         private void ScheduleRemovedQueue()
         {
@@ -452,7 +452,7 @@ namespace aki_lua87.CommonVideoPlaylist
             if (Time.realtimeSinceStartup - lastLoadTime < 5.1f) { ScheduleRemovedQueue(); return; }
             int result = queueViews.Length > 0 ? PlayQueued() : 4;
             queueAdvanceRequested = false; CommitCursor();
-            if (result != 1 && result != 4)
+            if (result != PlaylistResult.Ok && result != PlaylistResult.NoTarget)
                 for (int i = 0; i < views.Length; i++) if (views[i] != null) views[i]._SequenceStatus("次のキューを再生できません。接続先・権限を確認してください。");
         }
         private void RemoveQueued(int index)
@@ -471,7 +471,7 @@ namespace aki_lua87.CommonVideoPlaylist
         private int PlayQueued()
         {
             if (queueActive) return _ControlPlayback(false);
-            if (queueViews.Length == 0 || queueVideos.Length != queueViews.Length) return 4;
+            if (queueViews.Length == 0 || queueVideos.Length != queueViews.Length) return PlaylistResult.NoTarget;
             int source = queueViews[0];
             if (source == -1)
             {
@@ -487,11 +487,11 @@ namespace aki_lua87.CommonVideoPlaylist
                 queuePlayingTitle = ClipTitle(title);
                 playingSubmitter = queueSubmitters[0];
                 cursorView = -1; cursorVideo = -1; revision++; endPending = false; armed = false;
-                queueActive = true; CommitCursor(); return 1;
+                queueActive = true; CommitCursor(); return PlaylistResult.Ok;
             }
-            if (source < 0 || source >= views.Length) return 3;
+            if (source < 0 || source >= views.Length) return PlaylistResult.Invalid;
             int result = PlayEntry(views[source], queueVideos[0], false, queueSubmitters[0], _QueueTitle(0));
-            if (result == 1) { queueActive = true; queueOnly = true; CommitCursor(); }
+            if (result == PlaylistResult.Ok) { queueActive = true; queueOnly = true; CommitCursor(); }
             return result;
         }
         public void _StartQueue()
@@ -503,28 +503,28 @@ namespace aki_lua87.CommonVideoPlaylist
         }
         public int _PlayQueueNext()
         {
-            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return 0;
-            if (Time.realtimeSinceStartup - lastLoadTime < 5.1f) return 7;
-            if (!_AcquireSequenceControl() || !CanWrite()) return 2;
+            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return PlaylistResult.Unavailable;
+            if (Time.realtimeSinceStartup - lastLoadTime < 5.1f) return PlaylistResult.Busy;
+            if (!_AcquireSequenceControl() || !CanWrite()) return PlaylistResult.Denied;
             return PlayQueued();
         }
 
         public int _SkipToNextQueued()
         {
-            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return 0;
-            if (queueAdvanceRequested) return 1;
+            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return PlaylistResult.Unavailable;
+            if (queueAdvanceRequested) return PlaylistResult.Ok;
             if (queueActive) return _RemoveQueued(0);
-            if (queueViews.Length == 0) return 4;
-            if (!_AcquireSequenceControl() || !CanWrite()) return 2;
+            if (queueViews.Length == 0) return PlaylistResult.NoTarget;
+            if (!_AcquireSequenceControl() || !CanWrite()) return PlaylistResult.Denied;
             if (Time.realtimeSinceStartup - lastLoadTime < 5.1f)
             {
-                if (!_NativeReady()) return 7;
+                if (!_NativeReady()) return PlaylistResult.Busy;
                 int paused = _ControlPlayback(true);
                 if (paused != 1) return paused;
                 armed = false; endPending = false; cursorView = -1; cursorVideo = -1;
                 queuePlayingUrl = VRCUrl.Empty; queuePlayingTitle = ""; queueOnly = true; revision++;
                 queueAdvanceRequested = true;
-                CommitCursor(); ScheduleRemovedQueue(); return 1;
+                CommitCursor(); ScheduleRemovedQueue(); return PlaylistResult.Ok;
             }
             return PlayQueued();
         }
@@ -538,11 +538,11 @@ namespace aki_lua87.CommonVideoPlaylist
         // Explicit, idempotent remote mode selection; never reload the current video.
         public int _SetPlaybackMode(PlaylistView view, int nextMode)
         {
-            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return 0;
-            if (System.Array.IndexOf(views, view) < 0) return 0;
-            if (nextMode < 0 || nextMode > 2) return 3;
-            if (!_AcquireSequenceControl() || !CanWrite()) return 2;
-            if (modeOverride == nextMode && _GetNativeRepeat() == (nextMode == 2)) { _SetNativeMode(nextMode); return 1; }
+            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return PlaylistResult.Unavailable;
+            if (System.Array.IndexOf(views, view) < 0) return PlaylistResult.Unavailable;
+            if (nextMode < 0 || nextMode > 2) return PlaylistResult.Invalid;
+            if (!_AcquireSequenceControl() || !CanWrite()) return PlaylistResult.Denied;
+            if (modeOverride == nextMode && _GetNativeRepeat() == (nextMode == 2)) { _SetNativeMode(nextMode); return PlaylistResult.Ok; }
             modeOverride = nextMode;
             if (nextMode != 2) previousMode = nextMode;
             _SetNativeMode(nextMode);
@@ -553,7 +553,7 @@ namespace aki_lua87.CommonVideoPlaylist
             }
             // Preserve the current load and a pending natural End; only its successor changes.
             CommitCursor();
-            return 1;
+            return PlaylistResult.Ok;
         }
         public int _TogglePlaybackMode(PlaylistView view, int tab)
         {
@@ -561,19 +561,19 @@ namespace aki_lua87.CommonVideoPlaylist
         }
         public int _ToggleRepeat()
         {
-            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return 0;
-            if (!_AcquireSequenceControl() || !CanWrite()) return 2;
+            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return PlaylistResult.Unavailable;
+            if (!_AcquireSequenceControl() || !CanWrite()) return PlaylistResult.Denied;
             if (_GetNativeRepeat()) modeOverride = modeOverride == 2 ? previousMode : (_IsRandomMode(ActiveView(), 0) ? 1 : 0);
             else { previousMode = _IsRandomMode(ActiveView(), 0) ? 1 : 0; modeOverride = 2; }
             _SetNativeMode(modeOverride);
             sequenceStart = cursorVideo;
             randomSeed = modeOverride == 1 ? Random.Range(1, int.MaxValue) : 0;
-            CommitCursor(); return 1;
+            CommitCursor(); return PlaylistResult.Ok;
         }
 
         public int _PlayFrom(PlaylistView view, int index)
         {
-            if (NetworkCalling.InNetworkCall) return 0;
+            if (NetworkCalling.InNetworkCall) return PlaylistResult.Unavailable;
             return PlayEntry(view, index, true, LocalSubmitter(), null);
         }
 
@@ -581,22 +581,22 @@ namespace aki_lua87.CommonVideoPlaylist
         // Random navigation follows the same stable seeded order in either direction.
         public int _StepVideo(PlaylistView fallback, int direction)
         {
-            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return 0;
-            if (fallback == null || System.Array.IndexOf(views, fallback) < 0) return 3;
-            if (Time.realtimeSinceStartup - lastLoadTime < 5.1f) return 7;
+            if (NetworkCalling.InNetworkCall || requesting || !_Available()) return PlaylistResult.Unavailable;
+            if (fallback == null || System.Array.IndexOf(views, fallback) < 0) return PlaylistResult.Invalid;
+            if (Time.realtimeSinceStartup - lastLoadTime < 5.1f) return PlaylistResult.Busy;
             if (direction > 0 && queueViews.Length > (queueActive ? 1 : 0))
             {
-                if (!_AcquireSequenceControl() || !CanWrite()) return 2;
+                if (!_AcquireSequenceControl() || !CanWrite()) return PlaylistResult.Denied;
                 // Keep the current queue entry if the successor request is rejected.
                 int[] oldViews = queueViews; int[] oldVideos = queueVideos;
                 VRCUrl[] oldUrls = queueUrls; string[] oldTitles = queueTitles; string[] oldNames = queueSubmitters;
                 bool oldActive = queueActive;
                 if (queueActive) FinishQueued();
                 int queuedResult = PlayQueued();
-                if (queuedResult != 1) { queueViews = oldViews; queueVideos = oldVideos; queueUrls = oldUrls; queueTitles = oldTitles; queueSubmitters = oldNames; queueActive = oldActive; }
+                if (queuedResult != PlaylistResult.Ok) { queueViews = oldViews; queueVideos = oldVideos; queueUrls = oldUrls; queueTitles = oldTitles; queueSubmitters = oldNames; queueActive = oldActive; }
                 return queuedResult;
             }
-            if (direction > 0 && queueActive) return 4;
+            if (direction > 0 && queueActive) return PlaylistResult.NoTarget;
             var view = ActiveView();
             int current = cursorVideo;
             if (!ValidEntry(view, current) || !MatchesCurrent())
@@ -605,13 +605,13 @@ namespace aki_lua87.CommonVideoPlaylist
                 int selectedTab = fallback._SelectedTab();
                 for (int i = 0; i < view.urls.Length; i++)
                     if (ValidEntry(view, i) && view.videoTabs[i] == selectedTab) return PlayEntry(view, i, true, LocalSubmitter(), null);
-                return 4;
+                return PlaylistResult.NoTarget;
             }
             int next = NavigationIndex(view, current, direction);
-            if (next < 0) return 4;
+            if (next < 0) return PlaylistResult.NoTarget;
             // Preserve the current random seed but make a manual selection the new pass origin.
             int result = PlayEntry(view, next, false, LocalSubmitter(), null);
-            if (result == 1) { FinishQueued(); queueOnly = false; sequenceStart = next; CommitCursor(); }
+            if (result == PlaylistResult.Ok) { FinishQueued(); queueOnly = false; sequenceStart = next; CommitCursor(); }
             return result;
         }
         private int NavigationIndex(PlaylistView view, int current, int direction)
@@ -634,10 +634,10 @@ namespace aki_lua87.CommonVideoPlaylist
 
         private int PlayEntry(PlaylistView view, int index, bool beginSequence, string submitter, string capturedTitle)
         {
-            if (NetworkCalling.InNetworkCall || view == null || !_Available()) return 0;
+            if (NetworkCalling.InNetworkCall || view == null || !_Available()) return PlaylistResult.Unavailable;
             int source = System.Array.IndexOf(views, view);
-            if (source < 0 || !ValidEntry(view, index)) return 3;
-            if (!_AcquireSequenceControl() || !CanWrite()) return 2;
+            if (source < 0 || !ValidEntry(view, index)) return PlaylistResult.Invalid;
+            if (!_AcquireSequenceControl() || !CanWrite()) return PlaylistResult.Denied;
             requesting = true;
             // Starting an AVEC sequence applies its authored mode, overriding native defaults.
             _SetNativeMode(modeOverride == 2 ? 2 : _IsRandomMode(view, view.videoTabs[index]) ? 1 : 0);
@@ -645,12 +645,12 @@ namespace aki_lua87.CommonVideoPlaylist
             if (string.IsNullOrEmpty(title)) title = view.urls[index].Get();
             int result = _Request(view.urls[index], title);
             requesting = false;
-            if (result != 1) return result;
+            if (result != PlaylistResult.Ok) return result;
             // Queue APIs can transfer a frontend without transferring its playback core.
             queueAdvanceRequested = false;
             if (!_IsLocalPlayback() && !Networking.IsOwner(gameObject))
                 Networking.SetOwner(Networking.LocalPlayer, gameObject);
-            if (!CanWrite()) return 2;
+            if (!CanWrite()) return PlaylistResult.Denied;
             if (beginSequence)
             {
                 FinishQueued();
@@ -669,7 +669,7 @@ namespace aki_lua87.CommonVideoPlaylist
             CommitCursor();
             // Wait for the actual native Ready/Start callback, even if a queued URL
             // happens to equal the URL which is playing right now.
-            return 1;
+            return PlaylistResult.Ok;
         }
 
         private bool CanWrite() { return _IsLocalPlayback() || Networking.IsOwner(gameObject); }
@@ -855,7 +855,7 @@ namespace aki_lua87.CommonVideoPlaylist
             if (queueViews.Length > 0)
             {
                 int queuedResult = PlayQueued();
-                if (queuedResult != 1) for (int i = 0; i < views.Length; i++) if (views[i] != null) views[i]._SequenceStatus("キューを再生できません。接続先・権限を確認してください。");
+                if (queuedResult != PlaylistResult.Ok) for (int i = 0; i < views.Length; i++) if (views[i] != null) views[i]._SequenceStatus("キューを再生できません。接続先・権限を確認してください。");
                 return;
             }
             if (queueOnly) { _CancelSequence(); return; }
@@ -869,7 +869,7 @@ namespace aki_lua87.CommonVideoPlaylist
                 return;
             }
             int result = PlayEntry(view, next, false, playingSubmitter, null);
-            if (result != 1)
+            if (result != PlaylistResult.Ok)
             {
                 view._SequenceStatus("次の動画を再生できませんでした。接続先・権限・URLを確認してください。");
                 _CancelSequence();

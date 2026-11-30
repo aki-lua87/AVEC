@@ -13,27 +13,27 @@ namespace aki_lua87.CommonVideoPlaylist
         public override float _GetVolume() { return controller == null ? -1f : controller.Volume; }
         public override int _SetVolume(float value)
         {
-            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !_Available()) return 0;
-            controller.Volume = UnityEngine.Mathf.Clamp01(value); return 1;
+            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !_Available()) return PlaylistResult.Unavailable;
+            controller.Volume = UnityEngine.Mathf.Clamp01(value); return PlaylistResult.Ok;
         }
         public override bool _IsPlaybackRunning() { return controller != null && controller.Handler != null && controller.IsPlaying; }
         public override bool _GetMute() { return controller != null && controller.Mute; }
         public override int _SetMute(bool value)
         {
-            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !_Available()) return 0;
-            if (!player.InvokeBeforeEvent("BeforeUserChangeMute")) return 2; controller.Mute = value;
-            return 1;
+            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !_Available()) return PlaylistResult.Unavailable;
+            if (!player.InvokeBeforeEvent("BeforeUserChangeMute")) return PlaylistResult.Denied; controller.Mute = value;
+            return PlaylistResult.Ok;
         }
         public override int _ControlPlayback(bool stop)
         {
-            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !_Available() || !Utilities.IsValid(Networking.LocalPlayer)) return 0;
-            if (!stop && controller.Stopped) return 4;
-            if (controller.Stopped || controller.IsLoading) return 4;
-            if (!player.InvokeBeforeEvent(stop ? "BeforeUserPauseVideo" : "BeforeUserPlayTrack")) return 2;
+            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !_Available() || !Utilities.IsValid(Networking.LocalPlayer)) return PlaylistResult.Unavailable;
+            if (!stop && controller.Stopped) return PlaylistResult.NoTarget;
+            if (controller.Stopped || controller.IsLoading) return PlaylistResult.NoTarget;
+            if (!player.InvokeBeforeEvent(stop ? "BeforeUserPauseVideo" : "BeforeUserPlayTrack")) return PlaylistResult.Denied;
             controller.TakeOwnership();
-            if (!controller.IsLocal && !Networking.IsOwner(controller.gameObject)) return 2;
+            if (!controller.IsLocal && !Networking.IsOwner(controller.gameObject)) return PlaylistResult.Denied;
             if (stop) controller.Pause(); else controller.Play();
-            return 1;
+            return PlaylistResult.Ok;
         }
         public YamaSequenceListener sequenceListener;
         public override void _SetNativeMode(int mode) { if (controller == null) return; controller.Repeat = 0; controller.Loop = mode == 2; controller.ShufflePlay = mode == 1; }
@@ -56,13 +56,13 @@ namespace aki_lua87.CommonVideoPlaylist
         }
         public override int _Request(VRCUrl url, string title)
         {
-            if (!_Available() || !Utilities.IsValid(Networking.LocalPlayer)) return 0;
-            if (VRCUrl.IsNullOrEmpty(url)) return 3;
-            if (!player.InvokeBeforeEvent("BeforeUserPlayTrack")) return 2;
+            if (!_Available() || !Utilities.IsValid(Networking.LocalPlayer)) return PlaylistResult.Unavailable;
+            if (VRCUrl.IsNullOrEmpty(url)) return PlaylistResult.Invalid;
+            if (!player.InvokeBeforeEvent("BeforeUserPlayTrack")) return PlaylistResult.Denied;
             controller.TakeOwnership();
-            if (!controller.IsLocal && !Networking.IsOwner(controller.gameObject)) return 2;
+            if (!controller.IsLocal && !Networking.IsOwner(controller.gameObject)) return PlaylistResult.Denied;
             controller.PlayTrack(TrackUtils.NewTrack(controller.Handler.Type, title, url));
-            return 1;
+            return PlaylistResult.Ok;
         }
     }
 }

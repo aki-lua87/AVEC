@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using VRC.SDK3.Components;
 using VRC.SDK3.UdonNetworkCalling;
+using aki_lua87.CommonVideoPlaylist;
 
 namespace aki_lua87.AVEC.SimpleScreen
 {
@@ -158,7 +159,7 @@ namespace aki_lua87.AVEC.SimpleScreen
             if (NetworkCalling.InNetworkCall || player == null) return;
             int result = player._Resync();
             Feedback(result);
-            if (result == 1) { feedback = "Synced to owner"; feedbackUntil = Time.realtimeSinceStartup + 2f; _Refresh(); }
+            if (result == PlaylistResult.Ok) { feedback = "Synced to owner"; feedbackUntil = Time.realtimeSinceStartup + 2f; _Refresh(); }
         }
         public void _SubmitUrl()
         {
@@ -173,7 +174,7 @@ namespace aki_lua87.AVEC.SimpleScreen
         }
         private void Feedback(int result)
         {
-            feedback = result == 1 ? "" : result == 2 ? "Playback is locked" : result == 7 ? "Please wait before loading another URL" : result == 3 ? "Check URL" : result == 4 ? "Not available for this video" : "Player unavailable";
+            feedback = result == PlaylistResult.Ok ? "" : result == PlaylistResult.Denied ? "Playback is locked" : result == PlaylistResult.Busy ? "Please wait before loading another URL" : result == PlaylistResult.Invalid ? "Check URL" : result == PlaylistResult.NoTarget ? "Not available for this video" : "Player unavailable";
             feedbackUntil = Time.realtimeSinceStartup + 4f; _Refresh();
         }
         private string Clock(float seconds)
