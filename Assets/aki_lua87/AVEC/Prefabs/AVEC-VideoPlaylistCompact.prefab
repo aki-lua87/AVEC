@@ -34378,6 +34378,10 @@ MonoBehaviour:
   detailRemoveButton: {fileID: 4852757169339350169}
   detailBackButton: {fileID: 7072838403149666441}
   descriptionLabel: {fileID: 3978231344130371505}
+  videoListBackdrop: {fileID: 0}
+  videoListHeader: {fileID: 0}
+  videoListTitle: {fileID: 0}
+  videoListDescription: {fileID: 0}
   listPickerPanel: {fileID: 3328430191674733954}
   listPickerLabel: {fileID: 5140917340099440610}
   loadingIcon: {fileID: 2594418090138276088}
@@ -40175,7 +40179,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: v1.0.6
+  m_Text: v1.1.0
 --- !u!1 &5334989047623937488
 GameObject:
   m_ObjectHideFlags: 0
