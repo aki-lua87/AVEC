@@ -364,8 +364,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 description = PlaylistView.SavedDescription;
             }
             bool special = title.Length > 0;
-            bool show = !UnityEditor.SceneManagement.EditorSceneManager.IsPreviewScene(view.gameObject.scene) &&
-                (special || view.videoListBackdrop.gameObject.activeSelf);
+            bool show = special || view.videoListBackdrop.gameObject.activeSelf;
             SetHeaderVisibility(view.videoListHeader.gameObject, show);
             if (view.descriptionLabel != null) SetHeaderVisibility(view.descriptionLabel.gameObject, !show);
             if (!special) return;
