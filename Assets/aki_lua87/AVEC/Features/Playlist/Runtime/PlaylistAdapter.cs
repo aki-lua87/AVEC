@@ -2,6 +2,7 @@ using UdonSharp;
 using UnityEngine;
 using VRC.SDKBase;
 using VRC.SDK3.UdonNetworkCalling;
+using VRC.Udon.Common;
 
 namespace aki_lua87.CommonVideoPlaylist
 {
@@ -196,6 +197,16 @@ namespace aki_lua87.CommonVideoPlaylist
         private VRCUrl lastHistoryUrl = new VRCUrl("");
         private int lastHistoryRevision = -1;
         [UdonSynced] private int previousMode;
+        // Every commit sends the whole queue and history, so stored titles are bounded
+        // (same limit as the saved list) and failed sends are retried.
+        private const int MaxTitleLength = 256;
+        private const int MaxSerializationRetries = 5;
+        private int serializationFailures;
+        private bool serializationRetryScheduled;
+        private string ClipTitle(string title)
+        {
+            return title != null && title.Length > MaxTitleLength ? title.Substring(0, MaxTitleLength) : title;
+        }
 
         public virtual float _GetProgress() { return -1f; }
         public virtual void _SetNativeMode(int mode) { }
@@ -266,7 +277,7 @@ namespace aki_lua87.CommonVideoPlaylist
             FinishQueued();
             cursorView = -1; cursorVideo = -1; queueOnly = true;
             queuePlayingUrl = url; revision++; armed = false; endPending = false;
-            queuePlayingTitle = title;
+            queuePlayingTitle = ClipTitle(title);
             playingSubmitter = LocalSubmitter();
             CommitCursor(); return 1;
         }
@@ -283,9 +294,12 @@ namespace aki_lua87.CommonVideoPlaylist
             int length = Mathf.Min(32, historyUrls.Length + 1);
             var newUrls = new VRCUrl[length]; var newTitles = new string[length]; var newSubmitters = new string[length]; var newCopies = new string[length];
             for (int i = 1; i < length; i++) { newUrls[i] = historyUrls[i - 1]; newTitles[i] = historyTitles[i - 1]; newSubmitters[i] = historySubmitters[i - 1]; newCopies[i] = i - 1 < historyCopyUrls.Length ? historyCopyUrls[i - 1] : ""; }
-            newUrls[0] = url; newCopies[0] = CopyUrl(url);
+            // An empty copy URL means "same as the playback URL" (see _HistoryCopyUrl); avoid sending it twice.
+            string copy = CopyUrl(url);
+            newUrls[0] = url; newCopies[0] = copy == url.Get() ? "" : copy;
             newTitles[0] = MatchesCurrent() && !string.IsNullOrEmpty(queuePlayingTitle) ? queuePlayingTitle : url.Get();
             if (string.IsNullOrEmpty(newTitles[0])) newTitles[0] = url.Get();
+            newTitles[0] = ClipTitle(newTitles[0]);
             newSubmitters[0] = MatchesCurrent() ? playingSubmitter : "";
             historyUrls = newUrls; historyTitles = newTitles; historySubmitters = newSubmitters; historyCopyUrls = newCopies;
             CommitCursor();
@@ -319,7 +333,7 @@ namespace aki_lua87.CommonVideoPlaylist
         {
             var values = new string[queueTitles.Length + 1];
             System.Array.Copy(queueTitles, values, queueTitles.Length);
-            values[values.Length - 1] = title;
+            values[values.Length - 1] = ClipTitle(title);
             queueTitles = values;
         }
         private void AppendQueueSubmitter()
@@ -470,7 +484,7 @@ namespace aki_lua87.CommonVideoPlaylist
                 if (submitted != 1) return submitted;
                 queueAdvanceRequested = false;
                 queuePlayingUrl = url; queueOnly = true;
-                queuePlayingTitle = title;
+                queuePlayingTitle = ClipTitle(title);
                 playingSubmitter = queueSubmitters[0];
                 cursorView = -1; cursorVideo = -1; revision++; endPending = false; armed = false;
                 queueActive = true; CommitCursor(); return 1;
@@ -650,7 +664,7 @@ namespace aki_lua87.CommonVideoPlaylist
             cursorView = source; cursorVideo = index; revision++;
             playingSubmitter = submitter;
             queuePlayingUrl = VRCUrl.Empty;
-            queuePlayingTitle = title;
+            queuePlayingTitle = ClipTitle(title);
             endPending = false; armed = false;
             CommitCursor();
             // Wait for the actual native Ready/Start callback, even if a queued URL
@@ -746,6 +760,39 @@ namespace aki_lua87.CommonVideoPlaylist
             if (_Available() && _NativeReady() && MatchesCurrent()) armed = true;
             ShowCursor();
             ScheduleRemovedQueue();
+        }
+
+        public override void OnPostSerialization(SerializationResult result)
+        {
+            if (result.success) { serializationFailures = 0; return; }
+            if (_IsLocalPlayback() || !Networking.IsOwner(gameObject)) return;
+            serializationFailures++;
+            Debug.LogWarning("[CVP] Playlist sync failed (" + result.byteCount + " bytes, attempt " + serializationFailures + ").", this);
+            if (serializationFailures > MaxSerializationRetries || serializationRetryScheduled) return;
+            // Repeated failures are most likely size related. History is the least important
+            // synced data, so drop its older half rather than leaving every client out of date.
+            if (serializationFailures >= 2 && historyUrls.Length > 0) TrimHistory(historyUrls.Length / 2);
+            serializationRetryScheduled = true;
+            SendCustomEventDelayedSeconds(nameof(_RetrySerialization), 2f);
+        }
+        public void _RetrySerialization()
+        {
+            if (NetworkCalling.InNetworkCall) return;
+            serializationRetryScheduled = false;
+            // A later successful commit already resent the current state.
+            if (serializationFailures == 0 || !CanWrite()) return;
+            CommitCursor();
+        }
+        private void TrimHistory(int length)
+        {
+            var urls = new VRCUrl[length]; var titles = new string[length]; var copies = new string[length]; var names = new string[length];
+            for (int i = 0; i < length; i++)
+            {
+                urls[i] = historyUrls[i]; titles[i] = historyTitles[i];
+                copies[i] = i < historyCopyUrls.Length ? historyCopyUrls[i] : "";
+                names[i] = i < historySubmitters.Length ? historySubmitters[i] : "";
+            }
+            historyUrls = urls; historyTitles = titles; historyCopyUrls = copies; historySubmitters = names;
         }
 
         public override void OnOwnershipTransferred(VRCPlayerApi player)
