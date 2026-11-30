@@ -338,7 +338,7 @@ namespace aki_lua87.CommonGestureRemote
             strokeTip = desktop ? startTip + basis * new Vector3(relative.x, relative.y, 0) : tip.position;
             AddTrail(strokeTip);
         }
-        // Pure geometric recognizer, also exercised by the Editor regression suite.
+        // Pure geometric recognizer (no scene or player state).
         private void BeginStroke()
         {
             anchor = Vector2.zero; path = ""; lastDirection = ""; match = -1; rejected = false;
