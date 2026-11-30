@@ -11,6 +11,12 @@ namespace aki_lua87.CommonVideoPlaylist
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class PlaylistView : UdonSharpBehaviour
     {
+        public const string QueueTitle = "再生キュー";
+        public const string HistoryTitle = "再生履歴";
+        public const string SavedTitle = "保存リスト";
+        public const string HistoryDescription = "最近再生した動画（最新32件）";
+        public const string SavedDescription = "ワールドに保存されるリスト";
+
         public PlaylistAdapter adapter;
         public bool enableQueue = true;
         public bool enableHistory = true;
@@ -47,6 +53,10 @@ namespace aki_lua87.CommonVideoPlaylist
         public RectTransform detailBackButton;
         private bool detailFromUserList;
         public Text descriptionLabel;
+        [HideInInspector] public RectTransform videoListBackdrop;
+        [HideInInspector] public RectTransform videoListHeader;
+        [HideInInspector] public Text videoListTitle;
+        [HideInInspector] public Text videoListDescription;
         // Serialized editor wiring for the optional compact list selector; state stays local.
         [HideInInspector] public GameObject listPickerPanel;
         [HideInInspector] public Text listPickerLabel;
@@ -650,22 +660,36 @@ namespace aki_lua87.CommonVideoPlaylist
         {
             if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall) return;
             RefreshSidebarSelection();
-            if (listPickerLabel != null)
+            string name = "";
+            string description = "";
+            if (selectedTab >= 0)
             {
-                string name = "リストを選択";
-                if (selectedTab >= 0 && tabNames != null && selectedTab < tabNames.Length) name = tabNames[selectedTab];
-                else if (selectedTab == -1) name = "再生キュー";
-                else if (selectedTab == -2) name = "再生履歴";
-                else if (selectedTab == -3) name = "保存リスト";
-                listPickerLabel.text = name + "  ▾";
+                if (tabNames != null && selectedTab < tabNames.Length) name = tabNames[selectedTab];
+                if (tabDescriptions != null && selectedTab < tabDescriptions.Length) description = tabDescriptions[selectedTab];
             }
+            else if (selectedTab == -1) name = QueueTitle;
+            else if (selectedTab == -2) { name = HistoryTitle; description = HistoryDescription; }
+            else if (selectedTab == -3) { name = SavedTitle; description = SavedDescription; }
+
+            if (listPickerLabel != null)
+                listPickerLabel.text = (string.IsNullOrEmpty(name) ? "リストを選択" : name) + "  ▾";
             if (descriptionLabel != null)
-            {
-                string description = "";
-                if (selectedTab >= 0 && selectedTab < tabDescriptions.Length) description = tabDescriptions[selectedTab];
-                else if (selectedTab == -2) description = "最近再生した動画（最新32件）";
-                else if (selectedTab == -3) description = "ワールドに保存されるリスト";
                 descriptionLabel.text = string.IsNullOrEmpty(description) ? "" : description.Replace("\r", " ").Replace("\n", " ");
+            if (videoListBackdrop != null && listPickerPanel == null)
+            {
+                bool showVideoList = selectedTab >= 0 && videoScroll != null && videoScroll.gameObject.activeSelf;
+                videoListBackdrop.gameObject.SetActive(showVideoList);
+                bool showSpecialHeader = videoListHeader != null &&
+                    ((selectedTab == -1 && enableQueue && queuePanel != null) ||
+                     (selectedTab == -2 && enableHistory && historyPanel != null) ||
+                     (selectedTab == -3 && enableUserList && userPanel != null));
+                bool showHeader = showVideoList || showSpecialHeader;
+                if (videoListHeader != null) videoListHeader.gameObject.SetActive(showHeader);
+                if (descriptionLabel != null) descriptionLabel.gameObject.SetActive(!showHeader);
+                if (showHeader)
+                {
+                    UpdateVideoListHeader(name, description);
+                }
             }
             if (loadingIcon != null)
             {
@@ -673,6 +697,31 @@ namespace aki_lua87.CommonVideoPlaylist
                 loadingIcon.SetActive(show);
                 if (show && !loadingAnimationScheduled) { loadingAnimationScheduled = true; SendCustomEventDelayedSeconds(nameof(_AnimateLoading), .1f); }
             }
+        }
+        private void UpdateVideoListHeader(string title, string description)
+        {
+            if (videoListTitle == null || videoListDescription == null) return;
+            title = string.IsNullOrEmpty(title) ? "" : title.Replace("\r", " ").Replace("\n", " ").Trim();
+            description = string.IsNullOrEmpty(description) ? "" : description.Replace("\r", " ").Replace("\n", " ").Trim();
+            bool showTitle = title.Length != 0;
+            bool showDescription = description.Length != 0;
+            videoListTitle.gameObject.SetActive(showTitle);
+            videoListDescription.gameObject.SetActive(showDescription);
+            SetSingleLine(videoListTitle, title);
+            SetSingleLine(videoListDescription, description);
+            if (videoListHeader != null)
+            {
+                var titleRect = videoListTitle.rectTransform;
+                var subtitleRect = videoListDescription.rectTransform;
+                titleRect.anchoredPosition = new Vector2(titleRect.anchoredPosition.x, showDescription ? -7f : -14f);
+                subtitleRect.anchoredPosition = new Vector2(subtitleRect.anchoredPosition.x, showTitle ? -29f : -16f);
+                return;
+            }
+            var descriptionRect = videoListDescription.rectTransform;
+            descriptionRect.anchoredPosition = new Vector2(descriptionRect.anchoredPosition.x, showTitle ? -30f : -8f);
+            var scroll = (RectTransform)videoScroll.transform;
+            float headerHeight = 12f + (showTitle ? 22f : 0f) + (showDescription ? 18f : 0f);
+            scroll.offsetMax = new Vector2(scroll.offsetMax.x, videoListBackdrop.offsetMax.y - headerHeight);
         }
         private void RefreshSidebarSelection()
         {

@@ -148,15 +148,17 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             var play = root == null ? null : root.Find("Play") as RectTransform;
             var rect = view == null || view.remoteToggleButton == null ? null : view.remoteToggleButton.transform as RectTransform;
             if (root == null || play == null || rect == null) return;
-            var mode = view.listPickerPanel != null && root.rect.width < 600 ? root.Find("Playback mode") as RectTransform : null;
+            bool wideToolbar = view.listPickerPanel == null && view.videoListHeader != null;
+            var mode = wideToolbar || (view.listPickerPanel != null && root.rect.width < 600)
+                ? root.Find("Playback mode") as RectTransform : null;
             var reference = mode == null ? play : mode;
-            Undo.RecordObject(rect, "Place remote beside compact playback mode or in wide footer");
+            Undo.RecordObject(rect, "Position remote toggle");
             var topLeft = root.InverseTransformPoint(reference.TransformPoint(new Vector3(reference.rect.xMin, reference.rect.yMax, 0)));
             var size = reference.rect.size;
             float left = topLeft.x - root.rect.xMin;
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
             rect.sizeDelta = size;
-            rect.anchoredPosition = new Vector2((mode == null ? root.rect.width - left : left - 8) - size.x, topLeft.y - root.rect.yMax);
+            rect.anchoredPosition = new Vector2((mode == null ? root.rect.width - left : left - (wideToolbar ? 12f : 8f)) - size.x, topLeft.y - root.rect.yMax);
             PlaylistConnections.Save(rect);
             var icon = rect.Find("Remote icon") as RectTransform;
             if (icon != null)

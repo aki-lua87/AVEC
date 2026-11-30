@@ -132,7 +132,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             rounded = Sprite("modern-rounded", 12, 16); circle = Sprite("modern-circle", 32, 0);
             var bg = root.Find("Background")?.GetComponent<Image>();
             background = bg == null ? new Color(.05f, .06f, .07f) : bg.color;
-            surface = view.videoScroll == null ? background : view.videoScroll.GetComponent<Image>().color;
+            surface = VideoListSurface(view, background);
             text = view.iconColor; accent = view.accentColor;
             muted = view.connectionLabel == null ? text * new Color(1, 1, 1, .65f) : view.connectionLabel.color;
             font = root.Find("Library title").GetComponent<Text>().font;
@@ -229,11 +229,291 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             EnsureNowPlayingMarquee(view);
             EnsureNowPlayingProgress(view);
             if (compact) PlaylistCompactLayout.RefineHeaderAndFooter(view);
-            else PlaylistReleaseVersion.AlignWithBrand(view);
+            else RefineWideHeader(view);
             view.nowPlayingStatus.gameObject.SetActive(false); Save(view.nowPlayingStatus.gameObject); view.nowPlayingTitle.gameObject.SetActive(true);
             foreach (var c in root.GetComponentsInChildren<Component>(true)) if (c != null && !(c is UdonSharp.UdonSharpBehaviour)) Save(c);
             Save(view); Canvas.ForceUpdateCanvases();
             return UnityEditor.AnimationUtility.CalculateTransformPath(root, null);
+        }
+
+        public static void RefineWideHeader(PlaylistView view)
+        {
+            if (view == null || !view.modernPresentation || view.listPickerPanel != null || view.videoScroll == null) return;
+            var root = (RectTransform)view.transform;
+            var title = root.Find("Library title") as RectTransform;
+            var divider = root.Find("Divider") as RectTransform;
+            var tabs = root.Find("Tabs") as RectTransform;
+            var videos = (RectTransform)view.videoScroll.transform;
+            var videoImage = view.videoScroll.GetComponent<Image>();
+            if (title == null || divider == null || tabs == null || videoImage == null) return;
+
+            SetTop(root, root.Find("Accent") as RectTransform, 14f, false);
+            SetTop(root, title, 24f, false);
+            SetTop(root, divider, 24f + title.rect.height + 7f, false);
+            SetWidth(divider, tabs.rect.width);
+            float dividerTop = Top(root, divider);
+            float bodyTop = dividerTop + divider.rect.height;
+            SetTop(root, tabs, bodyTop, true);
+            MoveFromOldTop(root, view.historyUrlPanel, 76f, bodyTop);
+            if (view.descriptionLabel != null && view.descriptionLabel.transform.parent is RectTransform description &&
+                description.name == "Playlist description clip" && Mathf.Abs(Top(root, description) - 76f) < .1f)
+                SetTop(root, description, bodyTop, false);
+
+            var existing = root.Find("Video list backdrop") as RectTransform;
+            var backdrop = existing != null ? existing : Rect(root, "Video list backdrop");
+            if (existing == null)
+            {
+                backdrop.gameObject.layer = videos.gameObject.layer;
+                backdrop.anchorMin = videos.anchorMin; backdrop.anchorMax = videos.anchorMax;
+                backdrop.pivot = videos.pivot;
+                backdrop.offsetMin = videos.offsetMin; backdrop.offsetMax = videos.offsetMax;
+                backdrop.SetSiblingIndex(videos.GetSiblingIndex());
+                var panel = Undo.AddComponent<Image>(backdrop.gameObject);
+                panel.sprite = videoImage.sprite;
+                panel.type = videoImage.type;
+                panel.color = videoImage.color;
+                panel.raycastTarget = false;
+                backdrop.gameObject.SetActive(false);
+                Save(panel); Save(backdrop.gameObject);
+            }
+            SetTop(root, backdrop, dividerTop, true);
+            SetTop(root, videos, dividerTop + 10f, true);
+            PlaylistThemeGraphics.SetColor(videoImage, Color.clear);
+            foreach (var panel in new[] { view.queuePanel, view.historyPanel, view.userPanel })
+            {
+                if (panel == null) continue;
+                SetTop(root, (RectTransform)panel.transform, dividerTop, true);
+                var viewport = panel.transform.Find("List viewport") as RectTransform;
+                if (viewport == null || Mathf.Approximately(viewport.offsetMax.y, -10f)) continue;
+                Undo.RecordObject(viewport, "Align list content with playlist rows");
+                viewport.offsetMax = new Vector2(viewport.offsetMax.x, -10f);
+                Save(viewport);
+            }
+
+            const float buttonSize = 48f;
+            const float buttonGap = 12f;
+            var upperRight = root.InverseTransformPoint(backdrop.TransformPoint(new Vector3(backdrop.rect.xMax, backdrop.rect.yMax)));
+            var upperLeft = root.InverseTransformPoint(backdrop.TransformPoint(new Vector3(backdrop.rect.xMin, backdrop.rect.yMax)));
+            float right = upperRight.x - root.rect.xMin;
+            float left = upperLeft.x - root.rect.xMin;
+            if (root.Find("Playback mode") is RectTransform mode)
+            {
+                Place(mode, right - buttonSize, 11f, buttonSize, buttonSize);
+                if (view.playbackModeIcon != null)
+                {
+                    var icon = view.playbackModeIcon.rectTransform;
+                    Undo.RecordObject(icon, "Size playback mode icon");
+                    icon.anchorMin = icon.anchorMax = icon.pivot = new Vector2(.5f, .5f);
+                    icon.anchoredPosition = Vector2.zero;
+                    icon.sizeDelta = new Vector2(22f, 22f);
+                    Save(icon);
+                }
+            }
+            // Reserve one additional button slot to the left of the two existing controls.
+            var header = Rect(root, "Video list header");
+            float headerWidth = right - left - 3f * (buttonSize + buttonGap);
+            float headerHeight = dividerTop - 8f;
+            Place(header, left, 8f, headerWidth, headerHeight);
+            if (header.GetComponent<RectMask2D>() == null) Undo.AddComponent<RectMask2D>(header.gameObject);
+            var panelColor = backdrop.GetComponent<Image>().color;
+            var tab = HeaderImage(header, "Tab background", panelColor);
+            var tabSprite = AssetDatabase.LoadAssetAtPath<Sprite>(PlaylistFactory.Root + "/Icons/modern-rounded.png");
+            if (tab.sprite != tabSprite || tab.type != UnityEngine.UI.Image.Type.Sliced)
+            {
+                Undo.RecordObject(tab, "Apply rounded playlist tab");
+                tab.sprite = tabSprite;
+                tab.type = UnityEngine.UI.Image.Type.Sliced;
+                Save(tab);
+            }
+            Place(tab.rectTransform, 0f, 0f, headerWidth, headerHeight + 16f);
+            var textTint = view.iconColor;
+            textTint.a = panelColor.a;
+            var rule = HeaderImage(header, "Tab separator", Color.Lerp(panelColor, textTint, .12f));
+            Place(rule.rectTransform, 20f, headerHeight - 6f, headerWidth - 40f, 1f);
+            var libraryFont = title.GetComponent<Text>().font;
+            var titleLabel = VideoListLabel(header, backdrop, "Playlist title", libraryFont, 16, FontStyle.Bold, view.iconColor, 7f, 22f);
+            var descLabel = VideoListLabel(header, backdrop, "Playlist description", libraryFont, 12, FontStyle.Normal, view.sidebarMutedColor, 29f, 18f);
+            if (view.videoListBackdrop != backdrop || view.videoListHeader != header ||
+                view.videoListTitle != titleLabel || view.videoListDescription != descLabel)
+            {
+                Undo.RecordObject(view, "Connect playlist list heading");
+                view.videoListBackdrop = backdrop; view.videoListHeader = header;
+                view.videoListTitle = titleLabel; view.videoListDescription = descLabel;
+                Save(view);
+            }
+            SetInitialHeader(view);
+            PlaylistRemoteToggle.PositionButton(view);
+            RefineWideFooter(view, tabs, backdrop, videos, right);
+            PlaylistQueueUI.ApplyWideQueueFooter(view);
+            PlaylistReleaseVersion.AlignWithBrand(view);
+        }
+
+        static void SetInitialHeader(PlaylistView view)
+        {
+            string title = "", description = "";
+            if (view.queuePanel != null && view.queuePanel.activeSelf)
+                title = PlaylistView.QueueTitle;
+            else if (view.historyPanel != null && view.historyPanel.activeSelf)
+            {
+                title = PlaylistView.HistoryTitle;
+                description = PlaylistView.HistoryDescription;
+            }
+            else if (view.userPanel != null && view.userPanel.activeSelf)
+            {
+                title = PlaylistView.SavedTitle;
+                description = PlaylistView.SavedDescription;
+            }
+            bool special = title.Length > 0;
+            bool show = !UnityEditor.SceneManagement.EditorSceneManager.IsPreviewScene(view.gameObject.scene) &&
+                (special || view.videoListBackdrop.gameObject.activeSelf);
+            SetHeaderVisibility(view.videoListHeader.gameObject, show);
+            if (view.descriptionLabel != null) SetHeaderVisibility(view.descriptionLabel.gameObject, !show);
+            if (!special) return;
+            var heading = view.videoListTitle;
+            var subtitle = view.videoListDescription;
+            Undo.RecordObjects(new UnityEngine.Object[] { heading, subtitle, heading.rectTransform }, "Set initial playlist tab heading");
+            heading.text = title;
+            subtitle.text = description;
+            var rect = heading.rectTransform;
+            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, description.Length == 0 ? -14f : -7f);
+            SetHeaderVisibility(heading.gameObject, true);
+            SetHeaderVisibility(subtitle.gameObject, description.Length > 0);
+            Save(heading); Save(subtitle); Save(rect);
+        }
+
+        static void SetHeaderVisibility(GameObject target, bool visible)
+        {
+            if (target.activeSelf == visible) return;
+            Undo.RecordObject(target, "Match playlist header visibility");
+            target.SetActive(visible);
+            Save(target);
+        }
+
+        static Image HeaderImage(RectTransform parent, string name, Color color)
+        {
+            var rect = Rect(parent, name);
+            var image = rect.GetComponent<Image>();
+            if (image == null)
+            {
+                image = Undo.AddComponent<Image>(rect.gameObject);
+                image.raycastTarget = false;
+                Save(image);
+            }
+            PlaylistThemeGraphics.SetColor(image, color);
+            return image;
+        }
+
+        static Text VideoListLabel(RectTransform parent, RectTransform previousParent, string name, Font labelFont, int size,
+                                   FontStyle style, Color color, float top, float height)
+        {
+            var previous = previousParent.Find(name) as RectTransform;
+            var rect = parent.Find(name) as RectTransform;
+            if (rect == null && previous != null)
+            {
+                rect = previous;
+                Undo.SetTransformParent(rect, parent, "Move playlist caption into tab");
+            }
+            if (rect == null) rect = Rect(parent, name);
+            Undo.RecordObject(rect, "Place playlist caption");
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = Vector2.one;
+            rect.pivot = new Vector2(.5f, 1f);
+            rect.offsetMin = new Vector2(20f, -top - height);
+            rect.offsetMax = new Vector2(-20f, -top);
+            var label = rect.GetComponent<Text>();
+            if (label == null)
+            {
+                label = Undo.AddComponent<Text>(rect.gameObject);
+                label.font = labelFont;
+                label.fontSize = size;
+                label.fontStyle = style;
+                label.alignment = TextAnchor.MiddleLeft;
+                label.raycastTarget = false;
+                label.supportRichText = false;
+                label.horizontalOverflow = HorizontalWrapMode.Overflow;
+                label.verticalOverflow = VerticalWrapMode.Overflow;
+                label.color = color;
+                Save(label);
+            }
+            Save(rect);
+            return label;
+        }
+
+        static void RefineWideFooter(PlaylistView view, RectTransform tabs, RectTransform backdrop, RectTransform videos, float right)
+        {
+            var root = (RectTransform)view.transform;
+            var play = root.Find("Play") as RectTransform;
+            var rail = view.volumeSlider == null ? null : (RectTransform)view.volumeSlider.transform;
+            var value = view.volumeLabel == null ? null : view.volumeLabel.rectTransform;
+            var caption = root.Find("Volume caption") as RectTransform;
+            if (play != null && rail != null && value != null)
+            {
+                float valueRight = root.InverseTransformPoint(value.TransformPoint(new Vector3(value.rect.xMax, 0f))).x - root.rect.xMin;
+                float growth = right - valueRight;
+                if (growth > .01f)
+                {
+                    Undo.RecordObjects(new UnityEngine.Object[] { rail, value }, "Extend playlist volume slider");
+                    rail.offsetMax += new Vector2(growth, 0f);
+                    value.anchoredPosition += new Vector2(growth, 0f);
+                    Save(rail); Save(value);
+                }
+                var track = rail.Find("Track") as RectTransform;
+                float center = Top(root, play) + play.rect.height * .5f + 11f;
+                float alignment = center - (track == null ? Top(root, rail) + rail.rect.height * .5f :
+                    Top(root, track) + track.rect.height * .5f);
+                foreach (var item in new[] { caption, rail, value })
+                    if (item != null) SetTop(root, item, Top(root, item) + alignment, false);
+            }
+            float footerTop = float.PositiveInfinity;
+            foreach (var control in new[] { play, root.Find("Now playing title viewport") as RectTransform, caption, rail, value })
+                if (control != null && control.gameObject.activeSelf)
+                    footerTop = Mathf.Min(footerTop, Top(root, control));
+            if (float.IsPositiveInfinity(footerTop)) return;
+            foreach (var pane in new[] { tabs, backdrop, videos, view.queuePanel?.transform as RectTransform,
+                     view.historyPanel?.transform as RectTransform, view.userPanel?.transform as RectTransform })
+            {
+                if (pane == null) continue;
+                float growth = footerTop - 12f - (Top(root, pane) + pane.rect.height);
+                if (growth <= .01f) continue;
+                Undo.RecordObject(pane, "Use spare space above playlist footer");
+                pane.offsetMin -= new Vector2(0f, growth);
+                Save(pane);
+            }
+        }
+
+        static void SetWidth(RectTransform rect, float width)
+        {
+            if (Mathf.Abs(rect.rect.width - width) < .01f) return;
+            Undo.RecordObject(rect, "Shorten divider to sidebar width");
+            rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+            Save(rect);
+        }
+
+        static float Top(RectTransform root, RectTransform rect) =>
+            root.rect.yMax - root.InverseTransformPoint(rect.TransformPoint(new Vector3(0f, rect.rect.yMax))).y;
+
+        static void SetTop(RectTransform root, RectTransform rect, float top, bool keepBottom)
+        {
+            if (rect == null) return;
+            float delta = Top(root, rect) - top;
+            if (Mathf.Abs(delta) < .01f) return;
+            Undo.RecordObject(rect, "Adjust playlist vertical spacing");
+            if (keepBottom) rect.offsetMax += new Vector2(0f, delta);
+            else rect.anchoredPosition += new Vector2(0f, delta);
+            Save(rect);
+        }
+
+        static void MoveFromOldTop(RectTransform root, GameObject panel, float oldTop, float newTop)
+        {
+            if (panel != null && panel.transform is RectTransform rect && Mathf.Abs(Top(root, rect) - oldTop) < .1f)
+                SetTop(root, rect, newTop, true);
+        }
+
+        static Color VideoListSurface(PlaylistView view, Color fallback)
+        {
+            var image = view.listPickerPanel == null && view.videoListBackdrop != null ? view.videoListBackdrop.GetComponent<Image>() :
+                view.videoScroll != null ? view.videoScroll.GetComponent<Image>() : null;
+            return image == null ? fallback : image.color;
         }
         public static void EnsureNowPlayingProgress(PlaylistView view)
         {
@@ -441,7 +721,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             rounded = AssetDatabase.LoadAssetAtPath<Sprite>(PlaylistFactory.Root + "/Icons/modern-rounded.png");
             circle = AssetDatabase.LoadAssetAtPath<Sprite>(PlaylistFactory.Root + "/Icons/modern-circle.png");
             text = v.iconColor; muted = v.connectionLabel.color; accent = v.accentColor; font = root.Find("Library title").GetComponent<Text>().font;
-            background = root.Find("Background").GetComponent<Image>().color; surface = v.videoScroll.GetComponent<Image>().color;
+            background = root.Find("Background").GetComponent<Image>().color; surface = VideoListSurface(v, background);
             var panel = (RectTransform)v.historyUrlPanel.transform;
             Details(v, panel.rect.width, panel.rect.height, panel.anchoredPosition.x, -panel.anchoredPosition.y);
             foreach (var c in panel.GetComponentsInChildren<Component>(true)) if (c != null && !(c is UdonSharp.UdonSharpBehaviour)) Save(c);

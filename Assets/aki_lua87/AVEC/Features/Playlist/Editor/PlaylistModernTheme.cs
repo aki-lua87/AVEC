@@ -113,7 +113,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
         static Color TextColor(PlaylistView view, PlaylistTheme theme, Text text)
         {
             if (text == view.status || text == view.volumeLabel || text == view.connectionLabel ||
-                text == view.descriptionLabel || text == view.detailSourceLabel || text == view.playbackModeLabel ||
+                text == view.descriptionLabel || text == view.videoListDescription || text == view.detailSourceLabel || text == view.playbackModeLabel ||
                 text == view.nowPlayingTitle || text == view.nowPlayingStatus ||
                 (view.detailBackButton != null && text.transform.IsChildOf(view.detailBackButton)) ||
                 (view.queueEmptyState != null && text.transform.IsChildOf(view.queueEmptyState.transform)))
@@ -130,6 +130,15 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             else if (image.gameObject == view.nowPlayingProgressTrack) color = Overlay(theme.text, .04f);
             else if (image == view.transportBackground) color = view.transportStandbyColor;
             else if (image == view.transportIcon) color = theme.mutedText;
+            else if (view.listPickerPanel == null && view.videoListBackdrop != null && image.transform == view.videoListBackdrop)
+                color = theme.surface;
+            else if (view.videoListHeader != null && image.transform.parent == view.videoListHeader && image.name == "Tab background")
+                color = theme.surface;
+            else if (view.videoListHeader != null && image.transform.parent == view.videoListHeader && image.name == "Tab separator")
+                color = Color.Lerp(theme.surface, WithOpacity(theme.text, theme.surface.a), .12f);
+            else if (view.listPickerPanel == null && view.videoListBackdrop != null && view.videoScroll != null &&
+                     image.gameObject == view.videoScroll.gameObject)
+                color = Color.clear;
             else if (image.gameObject == view.historyUrlPanel ||
                      (view.videoScroll != null && image.gameObject == view.videoScroll.gameObject))
                 color = theme.surface;

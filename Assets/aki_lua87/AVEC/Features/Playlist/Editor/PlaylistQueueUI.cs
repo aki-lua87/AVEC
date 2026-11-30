@@ -100,7 +100,8 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             if (view == null || view.queuePanel == null) return;
             var panel = view.queuePanel.transform;
             var rect = panel.Find("Skip queued playback") as RectTransform;
-            if (rect == null)
+            bool created = rect == null;
+            if (created)
             {
                 float width = ((RectTransform)panel).rect.width;
                 var next = Button(panel, "Skip queued playback", "次の動画へ", view, "_SkipQueuedPlayback", width - 116, 3, 104, 30, view.normalColor);
@@ -109,6 +110,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 PlaylistConnections.Save(caption);
             }
             RefreshQueueHeader(view);
+            if (created) ApplyWideQueueFooter(view);
         }
 
         // Migrate only the header controls; retain authored height, styling and events.
@@ -145,6 +147,59 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 var old = panel.Find(name);
                 if (old != null) PlaylistUndo.DestroyObjectImmediate(old.gameObject);
             }
+        }
+
+        internal static void ApplyWideQueueFooter(PlaylistView view)
+        {
+            if (view == null || view.listPickerPanel != null || view.videoListHeader == null || view.queuePanel == null) return;
+            var panel = view.queuePanel.transform;
+            var add = panel.Find("Add video") as RectTransform;
+            var next = panel.Find("Skip queued playback") as RectTransform;
+            if (add == null || next == null) return;
+
+            const float inset = 8f;
+            float nextWidth = next.rect.width;
+            float nextHeight = next.rect.height;
+            float addHeight = add.rect.height;
+            SetQueueBounds(next, Vector2.right, Vector2.right, new Vector2(-inset - nextWidth, inset), new Vector2(-inset, inset + nextHeight));
+            SetQueueBounds(add, Vector2.zero, Vector2.right,
+                new Vector2(inset, inset), new Vector2(-2f * inset - nextWidth, inset + addHeight));
+            float controlHeight = 2f * inset + Mathf.Max(addHeight, nextHeight);
+
+            var viewport = panel.Find("List viewport") as RectTransform;
+            if (viewport != null)
+                SetQueueBounds(viewport, viewport.anchorMin, viewport.anchorMax,
+                    new Vector2(viewport.offsetMin.x, controlHeight), new Vector2(viewport.offsetMax.x, -10f));
+
+            if (view.queueAddPanel != null)
+            {
+                var form = (RectTransform)view.queueAddPanel.transform;
+                var shift = new Vector2(0f, -10f - form.offsetMax.y);
+                SetQueueBounds(form, form.anchorMin, form.anchorMax, form.offsetMin + shift, form.offsetMax + shift);
+            }
+            if (view.queueEmptyState == null || viewport == null) return;
+            var empty = (RectTransform)view.queueEmptyState.transform;
+            SetQueueBounds(empty, Vector2.zero, Vector2.one, new Vector2(16f, controlHeight), new Vector2(-16f, -10f));
+            CenterQueueEmptyItem(empty.Find("Icon") as RectTransform, 36f);
+            CenterQueueEmptyItem(empty.Find("Title") as RectTransform, -8f);
+        }
+
+        static void CenterQueueEmptyItem(RectTransform rect, float top)
+        {
+            if (rect == null) return;
+            SetQueueBounds(rect, new Vector2(rect.anchorMin.x, .5f), new Vector2(rect.anchorMax.x, .5f),
+                new Vector2(rect.offsetMin.x, top - rect.rect.height), new Vector2(rect.offsetMax.x, top));
+        }
+
+        static void SetQueueBounds(RectTransform rect, Vector2 minAnchor, Vector2 maxAnchor, Vector2 minOffset, Vector2 maxOffset)
+        {
+            if (rect.anchorMin == minAnchor && rect.anchorMax == maxAnchor && rect.offsetMin == minOffset && rect.offsetMax == maxOffset) return;
+            PlaylistUndo.RecordObject(rect, "Place controls in playlist queue footer");
+            rect.anchorMin = minAnchor;
+            rect.anchorMax = maxAnchor;
+            rect.offsetMin = minOffset;
+            rect.offsetMax = maxOffset;
+            PlaylistConnections.Save(rect);
         }
 
         // Keep controls inside their actual row, including after ScrollRect lays it out.
