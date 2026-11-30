@@ -21,6 +21,9 @@ namespace aki_lua87.CommonVideoPlaylist
     {
         // Persisted editor wiring; all UIs for this player share one cursor.
         [HideInInspector] public PlaylistView[] views = new PlaylistView[0];
+        // Persisted editor wiring. Null in scenes that have not been reconnected since it was added;
+        // history is then sent with the cursor as before.
+        [HideInInspector] public PlaylistHistorySync historySync;
         // Runtime-only snapshot shared by all views. Native controls are sampled once per player.
         [System.NonSerialized] public bool localAvailable;
         [System.NonSerialized] public float localVolume = -1f;
@@ -310,7 +313,39 @@ namespace aki_lua87.CommonVideoPlaylist
             newTitles[0] = ClipTitle(newTitles[0]);
             newSubmitters[0] = MatchesCurrent() ? playingSubmitter : "";
             historyUrls = newUrls; historyTitles = newTitles; historySubmitters = newSubmitters; historyCopyUrls = newCopies;
-            CommitCursor();
+            CommitHistory();
+        }
+        private void CommitHistory()
+        {
+            if (!CanWrite()) return;
+            if (historySync == null) { CommitCursor(); return; }
+            if (!_IsLocalPlayback()) historySync._Send(historyUrls, historyTitles, historyCopyUrls, historySubmitters, lastHistoryRevision);
+            for (int i = 0; i < views.Length; i++) if (views[i] != null) views[i]._RefreshHistory();
+        }
+        public void _ApplySyncedHistory(VRCUrl[] urls, string[] titles, string[] copyUrls, string[] submitters, int recordedRevision)
+        {
+            if (NetworkCalling.InNetworkCall || _IsLocalPlayback()) return;
+            SetHistory(urls, titles, copyUrls, submitters);
+            // Baseline received history so taking ownership doesn't add the current track twice.
+            if (historyUrls.Length > 0) { lastHistoryUrl = historyUrls[0]; lastHistoryRevision = recordedRevision; }
+            for (int i = 0; i < views.Length; i++) if (views[i] != null) views[i]._RefreshHistory();
+        }
+        public void _ResendHistory(bool trim)
+        {
+            if (NetworkCalling.InNetworkCall || !CanWrite()) return;
+            if (trim && historyUrls.Length > 0) TrimHistory(historyUrls.Length / 2);
+            CommitHistory();
+        }
+        private void SetHistory(VRCUrl[] urls, string[] titles, string[] copyUrls, string[] submitters)
+        {
+            historyCopyUrls = copyUrls == null ? new string[0] : (string[])copyUrls.Clone();
+            historyUrls = urls == null ? new VRCUrl[0] : (VRCUrl[])urls.Clone();
+            historyTitles = titles == null ? new string[0] : (string[])titles.Clone();
+            historySubmitters = submitters == null ? new string[0] : (string[])submitters.Clone();
+            if (historyUrls.Length != historyTitles.Length) { historyUrls = new VRCUrl[0]; historyTitles = new string[0]; }
+            // Missing attribution must not discard otherwise valid queue/history entries.
+            if (historyCopyUrls.Length != historyUrls.Length) historyCopyUrls = new string[historyUrls.Length];
+            if (historySubmitters.Length != historyUrls.Length) historySubmitters = new string[historyUrls.Length];
         }
         private void FinishQueued()
         {
@@ -713,9 +748,18 @@ namespace aki_lua87.CommonVideoPlaylist
                 syncedQueuePlayingTitle = queuePlayingTitle;
                 syncedQueueActive = queueActive;
                 syncedQueueAdvanceRequested = queueAdvanceRequested;
-                syncedHistoryUrls = (VRCUrl[])historyUrls.Clone(); syncedHistoryTitles = (string[])historyTitles.Clone();
-                syncedHistorySubmitters = (string[])historySubmitters.Clone();
-                syncedHistoryCopyUrls = (string[])historyCopyUrls.Clone();
+                if (historySync == null)
+                {
+                    syncedHistoryUrls = (VRCUrl[])historyUrls.Clone(); syncedHistoryTitles = (string[])historyTitles.Clone();
+                    syncedHistorySubmitters = (string[])historySubmitters.Clone();
+                    syncedHistoryCopyUrls = (string[])historyCopyUrls.Clone();
+                }
+                else
+                {
+                    // historySync carries the history; keep the cursor payload small.
+                    syncedHistoryUrls = new VRCUrl[0]; syncedHistoryTitles = new string[0];
+                    syncedHistorySubmitters = new string[0]; syncedHistoryCopyUrls = new string[0];
+                }
                 RequestSerialization();
             }
             ShowCursor();
@@ -747,16 +791,12 @@ namespace aki_lua87.CommonVideoPlaylist
             queuePlayingTitle = syncedQueuePlayingTitle;
             queueActive = syncedQueueActive;
             queueAdvanceRequested = syncedQueueAdvanceRequested;
-            historyCopyUrls = syncedHistoryCopyUrls == null ? new string[0] : (string[])syncedHistoryCopyUrls.Clone();
-            historyUrls = syncedHistoryUrls == null ? new VRCUrl[0] : (VRCUrl[])syncedHistoryUrls.Clone();
-            historyTitles = syncedHistoryTitles == null ? new string[0] : (string[])syncedHistoryTitles.Clone();
-            historySubmitters = syncedHistorySubmitters == null ? new string[0] : (string[])syncedHistorySubmitters.Clone();
-            if (historyUrls.Length != historyTitles.Length) { historyUrls = new VRCUrl[0]; historyTitles = new string[0]; }
-            // Missing attribution must not discard otherwise valid queue/history entries.
-            if (historyCopyUrls.Length != historyUrls.Length) historyCopyUrls = new string[historyUrls.Length];
-            if (historySubmitters.Length != historyUrls.Length) historySubmitters = new string[historyUrls.Length];
-            // Baseline received history so taking ownership doesn't add the current track twice.
-            if (historyUrls.Length > 0) { lastHistoryUrl = historyUrls[0]; lastHistoryRevision = revision; }
+            if (historySync == null)
+            {
+                SetHistory(syncedHistoryUrls, syncedHistoryTitles, syncedHistoryCopyUrls, syncedHistorySubmitters);
+                // Baseline received history so taking ownership doesn't add the current track twice.
+                if (historyUrls.Length > 0) { lastHistoryUrl = historyUrls[0]; lastHistoryRevision = revision; }
+            }
             if (queueViews.Length != queueVideos.Length || queueViews.Length != queueUrls.Length) {
                 queueViews = new int[0]; queueVideos = new int[0]; queueUrls = new VRCUrl[0];
             }
@@ -777,7 +817,8 @@ namespace aki_lua87.CommonVideoPlaylist
             if (serializationFailures > MaxSerializationRetries || serializationRetryScheduled) return;
             // Repeated failures are most likely size related. History is the least important
             // synced data, so drop its older half rather than leaving every client out of date.
-            if (serializationFailures >= 2 && historyUrls.Length > 0) TrimHistory(historyUrls.Length / 2);
+            // With historySync the history is not part of this payload (it retries on its own).
+            if (serializationFailures >= 2 && historySync == null && historyUrls.Length > 0) TrimHistory(historyUrls.Length / 2);
             serializationRetryScheduled = true;
             SendCustomEventDelayedSeconds(nameof(_RetrySerialization), 2f);
         }

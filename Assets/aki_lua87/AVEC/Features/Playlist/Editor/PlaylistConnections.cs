@@ -66,6 +66,8 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             if (setup.view.adapter == null || setup.view.adapter.GetType() != type) return "接続アダプターが不正です。「接続設定を修復」で修正してください。";
             if (Authority(setup.player, kind) == null || setup.view.adapter.gameObject != Authority(setup.player, kind).gameObject) return "連続再生用の接続設定を更新してください。「接続設定を修復」で更新できます。";
             if (Array.IndexOf(setup.view.adapter.views, setup.view) < 0) return "プレイリストの連続再生参照が未設定です。「接続設定を修復」で更新してください。";
+            var history = setup.view.adapter.historySync;
+            if (history == null || history.gameObject != setup.view.adapter.gameObject || history.adapter != setup.view.adapter) return "再生履歴の同期設定を更新してください。「接続設定を修復」で更新できます。";
             var customError = ConnectorRegistry.All[kind].ValidatePlaylist?.Invoke(setup.view.adapter, setup.player);
             if (customError != null) return customError;
             return null;
@@ -111,6 +113,22 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 Save(listener);
                 if (UdonSharpEditorUtility.GetBackingUdonBehaviour(listener)?.programSource == null) throw new InvalidOperationException("Sequence listener program is missing.");
             }
+            // History is synced by its own component on the adapter's GameObject (same owner).
+            var historySync = authority.GetComponent<PlaylistHistorySync>();
+            if (historySync == null) historySync = (PlaylistHistorySync)UdonSharpUndo.AddComponent(authority.gameObject, typeof(PlaylistHistorySync));
+            Undo.RecordObject(historySync, "Connect playlist history");
+            historySync.adapter = adapter;
+            adapter.historySync = historySync;
+            var historyBacking = UdonSharpEditorUtility.GetBackingUdonBehaviour(historySync);
+            if (historyBacking?.programSource == null) throw new InvalidOperationException("History sync program is missing.");
+            // A new UdonBehaviour starts as Continuous until UdonSharp's next sync-mode pass; this runs
+            // right before Play/upload, so set Manual now to match the adapter on the same GameObject.
+            if (historyBacking.SyncMethod != VRC.SDKBase.Networking.SyncType.Manual)
+            {
+                Undo.RecordObject(historyBacking, "Set playlist history sync mode");
+                historyBacking.SyncMethod = VRC.SDKBase.Networking.SyncType.Manual;
+            }
+            Save(historySync);
             var linkedViews = new List<PlaylistView>();
             foreach (var other in UnityEngine.Object.FindObjectsOfType<PlaylistSetup>(true))
             {
