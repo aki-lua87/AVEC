@@ -450,10 +450,8 @@ namespace aki_lua87.CommonVideoPlaylist
             queueAdvanceScheduled = false;
             if (!queueAdvanceRequested || requesting || !_Available() || !CanWrite()) return;
             if (Time.realtimeSinceStartup - lastLoadTime < PlaylistLimits.UrlLoadInterval) { ScheduleRemovedQueue(); return; }
-            int result = queueViews.Length > 0 ? PlayQueued() : 4;
+            if (queueViews.Length > 0) PlayQueued();
             queueAdvanceRequested = false; CommitCursor();
-            if (result != PlaylistResult.Ok && result != PlaylistResult.NoTarget)
-                for (int i = 0; i < views.Length; i++) if (views[i] != null) views[i]._SequenceStatus("次のキューを再生できません。接続先・権限を確認してください。");
         }
         private void RemoveQueued(int index)
         {
@@ -854,8 +852,7 @@ namespace aki_lua87.CommonVideoPlaylist
             if (queueActive) { FinishQueued(); CommitCursor(); }
             if (queueViews.Length > 0)
             {
-                int queuedResult = PlayQueued();
-                if (queuedResult != PlaylistResult.Ok) for (int i = 0; i < views.Length; i++) if (views[i] != null) views[i]._SequenceStatus("キューを再生できません。接続先・権限を確認してください。");
+                PlayQueued();
                 return;
             }
             if (queueOnly) { _CancelSequence(); return; }
@@ -864,14 +861,12 @@ namespace aki_lua87.CommonVideoPlaylist
             int next = randomSeed == 0 ? view._NextVideoInTab(cursorVideo) : NextRandomVideo(view);
             if (next < 0)
             {
-                view._SequenceStatus("Playlist finished / このタブの再生が終了しました");
                 _CancelSequence();
                 return;
             }
             int result = PlayEntry(view, next, false, playingSubmitter, null);
             if (result != PlaylistResult.Ok)
             {
-                view._SequenceStatus("次の動画を再生できませんでした。接続先・権限・URLを確認してください。");
                 _CancelSequence();
             }
         }
