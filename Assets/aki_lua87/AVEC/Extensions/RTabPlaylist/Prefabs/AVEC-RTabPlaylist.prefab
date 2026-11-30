@@ -21181,7 +21181,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: v1.2.0
+  m_Text: v1.2.1
 --- !u!1 &1900190558709853510
 GameObject:
   m_ObjectHideFlags: 0
