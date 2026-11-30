@@ -5,14 +5,14 @@ import playlistOverview from '../../docs/assets/playlist-overview.png';
 
 export default function Home() {
   return (
-    <Layout title="VRChatの動画プレイヤーに、使いやすい操作を" description="AVECはVRChat向けの共通プレイリストUIとジェスチャーリモコンです。導入手順、使い方、設定と拡張機能を紹介します。">
+    <Layout title="VRChatの動画プレイヤーに、共通の操作を追加" description="AVECはVRChat向けの共通プレイリストUIとジェスチャーリモコンです。導入手順、使い方、設定と拡張機能を紹介します。">
       <main>
         <section className="avec-hero">
           <div className="container avec-hero-inner">
             <div>
-              <p className="avec-eyebrow">Aki's Video Enhancement Components</p>
-              <h1><span className="avec-heading-line">いつもの動画プレイヤーに、</span><span className="avec-heading-line">使いやすい操作を。</span></h1>
-              <p className="avec-lead">プレイリストも、再生キューも、手元のリモコンも。<br />AVECはVRChatの動画視聴を支える共通UIです。</p>
+              <p className="avec-eyebrow">aki_lua87's Video Enhancement Components</p>
+              <h1><span className="avec-heading-line">動画プレイヤーに、</span><span className="avec-heading-line">共通の操作を追加</span></h1>
+              <p className="avec-lead">プレイリスト/再生キュー/リモコン操作<br />AVECはVRChatの動画視聴を支える共通UIです。</p>
               <div className="avec-actions">
                 <Link className="button button--primary button--lg" to="/docs/getting-started/installation">導入する →</Link>
                 <Link className="button button--secondary button--lg" to="/docs/intro">AVECについて</Link>

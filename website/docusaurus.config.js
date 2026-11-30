@@ -6,7 +6,7 @@ const github = `https://github.com/${organization}/${repository}`;
 /** @type {import('@docusaurus/types').Config} */
 const config = {
   title: 'AVEC',
-  tagline: 'VRChatの動画プレイヤーに、使いやすい操作を。',
+  tagline: '動画プレイヤーに、共通の操作を追加',
   favicon: 'img/avec.svg',
   url: process.env.SITE_URL || `https://${organization}.github.io`,
   baseUrl: process.env.SITE_BASE_URL || `/${repository}/`,

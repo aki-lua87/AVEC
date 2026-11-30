@@ -12,6 +12,6 @@ $canvas.FillPolygon($accentBrush, $points)
 $titleFont = [System.Drawing.Font]::new('Arial',120,[System.Drawing.FontStyle]::Bold,[System.Drawing.GraphicsUnit]::Pixel)
 $subtitleFont = [System.Drawing.Font]::new('Arial',32,[System.Drawing.FontStyle]::Regular,[System.Drawing.GraphicsUnit]::Pixel)
 $canvas.DrawString('AVEC',$titleFont,$titleBrush,90,150)
-$canvas.DrawString("Aki's Video Enhancement Components",$subtitleFont,$subtitleBrush,96,325)
+$canvas.DrawString("aki_lua87's Video Enhancement Components",$subtitleFont,$subtitleBrush,96,325)
 $card.Save((Join-Path $PSScriptRoot '../static/img/social-card.png'),[System.Drawing.Imaging.ImageFormat]::Png)
 foreach ($resource in @($canvas,$card,$accentBrush,$titleBrush,$subtitleBrush,$titleFont,$subtitleFont)) { $resource.Dispose() }
