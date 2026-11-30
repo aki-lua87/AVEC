@@ -49,10 +49,10 @@ namespace aki_lua87.CommonVideoPlaylist
             if (NetworkCalling.InNetworkCall || !_Ready()) return PlaylistResult.Restoring;
             if (VRCUrl.IsNullOrEmpty(source)) return PlaylistResult.Invalid;
             string raw = source.Get();
-            if ((!raw.StartsWith("https://") && !raw.StartsWith("http://")) || raw.Length > 2048) return PlaylistResult.Invalid;
+            if (!PlaylistLimits.IsRequestableUrl(raw)) return PlaylistResult.Invalid;
             int count = _Count();
             for (int i = 0; i < count; i++) if (!VRCUrl.IsNullOrEmpty(savedUrls[i]) && savedUrls[i].Get() == raw) return PlaylistResult.Duplicate;
-            if (count >= 32) return PlaylistResult.Full;
+            if (count >= PlaylistLimits.MaxSavedUrls) return PlaylistResult.Full;
             // Conservative uncompressed budget leaves room for other persistent world features.
             int budget = 1024 + raw.Length * 4 + 1024;
             for (int i = 0; i < count; i++) budget += (VRCUrl.IsNullOrEmpty(savedUrls[i]) ? 0 : savedUrls[i].Get().Length * 4) + 1024;

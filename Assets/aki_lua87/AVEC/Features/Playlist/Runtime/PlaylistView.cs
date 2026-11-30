@@ -1008,7 +1008,7 @@ namespace aki_lua87.CommonVideoPlaylist
             if (urls == null || titles == null || index < 0 || index >= urls.Length || index >= titles.Length) { SetStatus("Invalid playlist data / データが不正です"); return; }
             if (VRCUrl.IsNullOrEmpty(urls[index])) { SetStatus("Empty URL / URLが空です"); return; }
             string raw = urls[index].Get();
-            if (!raw.StartsWith("https://") && !raw.StartsWith("http://")) { SetStatus("Use an HTTP(S) URL / URLを確認してください"); return; }
+            if (!PlaylistLimits.IsHttpUrl(raw)) { SetStatus("Use an HTTP(S) URL / URLを確認してください"); return; }
             if (adapter == null || !adapter._Available()) { SetStatus("Not connected / 接続先が無効です"); return; }
             int result = adapter._PlayFrom(this, index);
             if (result != PlaylistResult.Ok)
@@ -1037,7 +1037,7 @@ namespace aki_lua87.CommonVideoPlaylist
                 if (videoTabs[i] != tab || !_EntryVisible(i)) continue;
                 if (i >= urls.Length || i >= titles.Length || VRCUrl.IsNullOrEmpty(urls[i])) continue;
                 string raw = urls[i].Get();
-                if (raw.StartsWith("http://") || raw.StartsWith("https://")) return i;
+                if (PlaylistLimits.IsHttpUrl(raw)) return i;
             }
             return -1;
         }

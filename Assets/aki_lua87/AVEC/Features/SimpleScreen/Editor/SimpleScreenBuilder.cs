@@ -153,7 +153,7 @@ namespace aki_lua87.AVEC.SimpleScreen.Editor
                 ui.urlInput.textComponent = Label("Text",field,0,0,650,40,"",18,TextAnchor.MiddleLeft);
                 var placeholder = Label("Placeholder",field,0,0,650,40,"Video URL…",18,TextAnchor.MiddleLeft);
                 placeholder.color = new Color(.5f,.6f,.7f,1f); ui.urlInput.placeholder = placeholder;
-                ui.urlInput.characterLimit = 2048; ui.urlInput.lineType = VRCUrlInputField.LineType.SingleLine;
+                ui.urlInput.characterLimit = aki_lua87.CommonVideoPlaylist.PlaylistLimits.MaxUrlLength; ui.urlInput.lineType = VRCUrlInputField.LineType.SingleLine;
                 ui.urlInput.navigation = new Navigation {mode = Navigation.Mode.None};
                 ui.urlInput.AllowSendingOnEndEdit = true;
                 Event(ui.urlInput.onEndEdit,ui,nameof(SimpleScreenUI._SubmitUrl));

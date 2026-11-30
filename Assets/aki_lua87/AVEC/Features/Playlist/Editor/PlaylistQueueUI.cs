@@ -554,7 +554,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 hint.rectTransform.offsetMin = new Vector2(8, 2); hint.rectTransform.offsetMax = new Vector2(-8, -2);
                 var input = inputRect.gameObject.AddComponent<VRC.SDK3.Components.VRCUrlInputField>();
                 input.textComponent = value; input.placeholder = hint; input.targetGraphic = inputRect.GetComponent<Image>();
-                input.characterLimit = 2048; input.AllowSendingOnEndEdit = false;
+                input.characterLimit = PlaylistLimits.MaxUrlLength; input.AllowSendingOnEndEdit = false;
                 Button(form, "Submit URL", "追加", view, "_SubmitQueueUrl", width - 198, 86, 76, 30, view.normalColor);
                 Button(form, "Cancel URL", "閉じる", view, "_CloseQueueAdd", width - 110, 86, 76, 30, view.normalColor);
                 view.queueUrlInput = input; view.queueAddPanel = form.gameObject;

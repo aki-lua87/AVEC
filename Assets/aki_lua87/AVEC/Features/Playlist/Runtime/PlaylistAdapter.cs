@@ -264,8 +264,8 @@ namespace aki_lua87.CommonVideoPlaylist
             if (NetworkCalling.InNetworkCall || requesting || !_Available()) return PlaylistResult.Unavailable;
             if (VRCUrl.IsNullOrEmpty(url)) return PlaylistResult.Invalid;
             string raw = url.Get();
-            if ((!raw.StartsWith("https://") && !raw.StartsWith("http://")) || raw.Length > 2048) return PlaylistResult.Invalid;
-            if (Time.realtimeSinceStartup - lastLoadTime < 5.1f) return PlaylistResult.Busy;
+            if (!PlaylistLimits.IsRequestableUrl(raw)) return PlaylistResult.Invalid;
+            if (Time.realtimeSinceStartup - lastLoadTime < PlaylistLimits.UrlLoadInterval) return PlaylistResult.Busy;
             if (!_AcquireSequenceControl() || !CanWrite()) return PlaylistResult.Denied;
             requesting = true;
             _SetNativeMode(modeOverride == 2 ? 2 : 0);
@@ -291,7 +291,7 @@ namespace aki_lua87.CommonVideoPlaylist
             if (VRCUrl.IsNullOrEmpty(url)) return;
             if (lastHistoryRevision == revision && !VRCUrl.IsNullOrEmpty(lastHistoryUrl) && lastHistoryUrl.Get() == url.Get()) return;
             lastHistoryRevision = revision; lastHistoryUrl = url;
-            int length = Mathf.Min(32, historyUrls.Length + 1);
+            int length = Mathf.Min(PlaylistLimits.MaxHistory, historyUrls.Length + 1);
             var newUrls = new VRCUrl[length]; var newTitles = new string[length]; var newSubmitters = new string[length]; var newCopies = new string[length];
             for (int i = 1; i < length; i++) { newUrls[i] = historyUrls[i - 1]; newTitles[i] = historyTitles[i - 1]; newSubmitters[i] = historySubmitters[i - 1]; newCopies[i] = i - 1 < historyCopyUrls.Length ? historyCopyUrls[i - 1] : ""; }
             // An empty copy URL means "same as the playback URL" (see _HistoryCopyUrl); avoid sending it twice.
@@ -354,7 +354,7 @@ namespace aki_lua87.CommonVideoPlaylist
             if (NetworkCalling.InNetworkCall || requesting || !_Available()) return PlaylistResult.Unavailable;
             int source = System.Array.IndexOf(views, view);
             if (source < 0 || !ValidEntry(view, index)) return PlaylistResult.Invalid;
-            if (queueViews.Length >= 32) return PlaylistResult.Full;
+            if (queueViews.Length >= PlaylistLimits.MaxQueue) return PlaylistResult.Full;
             if (!_AcquireSequenceControl() || !CanWrite()) return PlaylistResult.Denied;
             int length = queueViews.Length;
             var sources = new int[length + 1]; var videos = new int[length + 1];
@@ -367,7 +367,7 @@ namespace aki_lua87.CommonVideoPlaylist
             AppendQueueTitle(string.IsNullOrEmpty(view.titles[index]) ? view.urls[index].Get() : view.titles[index]);
             CommitCursor();
             if (VRCUrl.IsNullOrEmpty(_CurrentUrl()) && !_NativeReady())
-                SendCustomEventDelayedSeconds(nameof(_StartQueue), Mathf.Max(.1f, 5.1f - (Time.realtimeSinceStartup - lastLoadTime)));
+                SendCustomEventDelayedSeconds(nameof(_StartQueue), Mathf.Max(.1f, PlaylistLimits.UrlLoadInterval - (Time.realtimeSinceStartup - lastLoadTime)));
             return PlaylistResult.Ok;
         }
         public int _EnqueueUrl(VRCUrl url)
@@ -379,8 +379,8 @@ namespace aki_lua87.CommonVideoPlaylist
             if (NetworkCalling.InNetworkCall || requesting || !_Available()) return PlaylistResult.Unavailable;
             if (VRCUrl.IsNullOrEmpty(url)) return PlaylistResult.Invalid;
             string raw = url.Get();
-            if ((!raw.StartsWith("https://") && !raw.StartsWith("http://")) || raw.Length > 2048) return PlaylistResult.Invalid;
-            if (queueViews.Length >= 32) return PlaylistResult.Full;
+            if (!PlaylistLimits.IsRequestableUrl(raw)) return PlaylistResult.Invalid;
+            if (queueViews.Length >= PlaylistLimits.MaxQueue) return PlaylistResult.Full;
             if (!_AcquireSequenceControl() || !CanWrite()) return PlaylistResult.Denied;
             int length = queueViews.Length;
             var sources = new int[length + 1]; var videos = new int[length + 1]; var inputs = new VRCUrl[length + 1];
@@ -391,7 +391,7 @@ namespace aki_lua87.CommonVideoPlaylist
             AppendQueueTitle(string.IsNullOrEmpty(title) ? raw : title);
             CommitCursor();
             if (VRCUrl.IsNullOrEmpty(_CurrentUrl()) && !_NativeReady())
-                SendCustomEventDelayedSeconds(nameof(_StartQueue), Mathf.Max(.1f, 5.1f - (Time.realtimeSinceStartup - lastLoadTime)));
+                SendCustomEventDelayedSeconds(nameof(_StartQueue), Mathf.Max(.1f, PlaylistLimits.UrlLoadInterval - (Time.realtimeSinceStartup - lastLoadTime)));
             return PlaylistResult.Ok;
         }
         public int _RemoveQueued(int index)
@@ -401,7 +401,7 @@ namespace aki_lua87.CommonVideoPlaylist
             if (!_AcquireSequenceControl() || !CanWrite()) return PlaylistResult.Denied;
             if (index == 0 && queueActive)
             {
-                if (queueViews.Length > 1 && Time.realtimeSinceStartup - lastLoadTime < 5.1f)
+                if (queueViews.Length > 1 && Time.realtimeSinceStartup - lastLoadTime < PlaylistLimits.UrlLoadInterval)
                 {
                     int paused = _ControlPlayback(true);
                     if (paused != 1) return paused;
@@ -442,14 +442,14 @@ namespace aki_lua87.CommonVideoPlaylist
         {
             if (!queueAdvanceRequested || queueAdvanceScheduled || !CanWrite()) return;
             queueAdvanceScheduled = true;
-            SendCustomEventDelayedSeconds(nameof(_ContinueRemovedQueue), Mathf.Max(.1f, 5.1f - (Time.realtimeSinceStartup - lastLoadTime)));
+            SendCustomEventDelayedSeconds(nameof(_ContinueRemovedQueue), Mathf.Max(.1f, PlaylistLimits.UrlLoadInterval - (Time.realtimeSinceStartup - lastLoadTime)));
         }
         public void _ContinueRemovedQueue()
         {
             if (NetworkCalling.InNetworkCall) return;
             queueAdvanceScheduled = false;
             if (!queueAdvanceRequested || requesting || !_Available() || !CanWrite()) return;
-            if (Time.realtimeSinceStartup - lastLoadTime < 5.1f) { ScheduleRemovedQueue(); return; }
+            if (Time.realtimeSinceStartup - lastLoadTime < PlaylistLimits.UrlLoadInterval) { ScheduleRemovedQueue(); return; }
             int result = queueViews.Length > 0 ? PlayQueued() : 4;
             queueAdvanceRequested = false; CommitCursor();
             if (result != PlaylistResult.Ok && result != PlaylistResult.NoTarget)
@@ -504,7 +504,7 @@ namespace aki_lua87.CommonVideoPlaylist
         public int _PlayQueueNext()
         {
             if (NetworkCalling.InNetworkCall || requesting || !_Available()) return PlaylistResult.Unavailable;
-            if (Time.realtimeSinceStartup - lastLoadTime < 5.1f) return PlaylistResult.Busy;
+            if (Time.realtimeSinceStartup - lastLoadTime < PlaylistLimits.UrlLoadInterval) return PlaylistResult.Busy;
             if (!_AcquireSequenceControl() || !CanWrite()) return PlaylistResult.Denied;
             return PlayQueued();
         }
@@ -516,7 +516,7 @@ namespace aki_lua87.CommonVideoPlaylist
             if (queueActive) return _RemoveQueued(0);
             if (queueViews.Length == 0) return PlaylistResult.NoTarget;
             if (!_AcquireSequenceControl() || !CanWrite()) return PlaylistResult.Denied;
-            if (Time.realtimeSinceStartup - lastLoadTime < 5.1f)
+            if (Time.realtimeSinceStartup - lastLoadTime < PlaylistLimits.UrlLoadInterval)
             {
                 if (!_NativeReady()) return PlaylistResult.Busy;
                 int paused = _ControlPlayback(true);
@@ -583,7 +583,7 @@ namespace aki_lua87.CommonVideoPlaylist
         {
             if (NetworkCalling.InNetworkCall || requesting || !_Available()) return PlaylistResult.Unavailable;
             if (fallback == null || System.Array.IndexOf(views, fallback) < 0) return PlaylistResult.Invalid;
-            if (Time.realtimeSinceStartup - lastLoadTime < 5.1f) return PlaylistResult.Busy;
+            if (Time.realtimeSinceStartup - lastLoadTime < PlaylistLimits.UrlLoadInterval) return PlaylistResult.Busy;
             if (direction > 0 && queueViews.Length > (queueActive ? 1 : 0))
             {
                 if (!_AcquireSequenceControl() || !CanWrite()) return PlaylistResult.Denied;
@@ -678,7 +678,7 @@ namespace aki_lua87.CommonVideoPlaylist
             if (view == null || index < 0 || index >= view.urls.Length || index >= view.titles.Length || index >= view.videoTabs.Length || !view._EntryVisible(index)) return false;
             if (VRCUrl.IsNullOrEmpty(view.urls[index])) return false;
             string raw = view.urls[index].Get();
-            return raw.StartsWith("https://") || raw.StartsWith("http://");
+            return PlaylistLimits.IsHttpUrl(raw);
         }
         private PlaylistView ActiveView()
         {
@@ -835,14 +835,14 @@ namespace aki_lua87.CommonVideoPlaylist
             endedUrl = _CurrentUrl(); endedAt = Time.realtimeSinceStartup;
             armed = false; endPending = true; pendingRevision = revision;
             // Let the player's own end/queue handlers finish before requesting another URL.
-            SendCustomEventDelayedSeconds(nameof(_AdvanceSequence), Mathf.Max(.2f, 5.1f - (Time.realtimeSinceStartup - lastLoadTime)));
+            SendCustomEventDelayedSeconds(nameof(_AdvanceSequence), Mathf.Max(.2f, PlaylistLimits.UrlLoadInterval - (Time.realtimeSinceStartup - lastLoadTime)));
         }
         public void _AdvanceSequence()
         {
             if (NetworkCalling.InNetworkCall || !endPending || pendingRevision != revision) return;
             if (!_Available()) { endPending = false; return; }
             if (!CanWrite()) return;
-            float remaining = 5.1f - (Time.realtimeSinceStartup - lastLoadTime);
+            float remaining = PlaylistLimits.UrlLoadInterval - (Time.realtimeSinceStartup - lastLoadTime);
             if (remaining > 0) { SendCustomEventDelayedSeconds(nameof(_AdvanceSequence), remaining); return; }
             endPending = false;
             // A native queue may start another track before our delayed callback.

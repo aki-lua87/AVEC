@@ -133,7 +133,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             var text = Label(inputRect, "Text", "", view); Stretch(text.rectTransform, 8, 2); text.supportRichText = false;
             var hint = Label(inputRect, "Placeholder", "https://…", view); Stretch(hint.rectTransform, 8, 2);
             var input = inputRect.gameObject.AddComponent<VRCUrlInputField>(); input.textComponent = text; input.placeholder = hint;
-            input.targetGraphic = inputRect.GetComponent<Image>(); input.characterLimit = 2048; input.AllowSendingOnEndEdit = false;
+            input.targetGraphic = inputRect.GetComponent<Image>(); input.characterLimit = PlaylistLimits.MaxUrlLength; input.AllowSendingOnEndEdit = false;
             AddButton(form, "Submit user URL", "追加", view, "_SubmitUserUrl", width - 198, 90, 76, 30);
             AddButton(form, "Cancel user URL", "閉じる", view, "_CloseUserAdd", width - 110, 90, 76, 30);
             view.userUrlInput = input; view.userAddPanel = form.gameObject; view.userPanel = panel.gameObject;

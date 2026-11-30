@@ -97,9 +97,9 @@ namespace aki_lua87.AVEC.SimpleScreen
             if (NetworkCalling.InNetworkCall || !_Available()) return PlaylistResult.Unavailable;
             if (VRCUrl.IsNullOrEmpty(url)) return PlaylistResult.Invalid;
             string raw = url.Get();
-            if (raw.Length > 2048 || (!raw.StartsWith("https://") && !raw.StartsWith("http://"))) return PlaylistResult.Invalid;
+            if (!PlaylistLimits.IsRequestableUrl(raw)) return PlaylistResult.Invalid;
             // VRChat rate limits URL loads. Do not take ownership on a rejected request.
-            if (Time.realtimeSinceStartup - lastRequest < 5.1f || Time.realtimeSinceStartup - lastLoad < 5.1f) return PlaylistResult.Busy;
+            if (Time.realtimeSinceStartup - lastRequest < PlaylistLimits.UrlLoadInterval || Time.realtimeSinceStartup - lastLoad < PlaylistLimits.UrlLoadInterval) return PlaylistResult.Busy;
             if (!_TakeControl()) return PlaylistResult.Denied;
             lastRequest = Time.realtimeSinceStartup;
             currentUrl = url; mediaRevision++; transport = 1;
@@ -191,7 +191,7 @@ namespace aki_lua87.AVEC.SimpleScreen
                 videoPlayer.Stop();
                 if (transport != 0 && transport != 4 && !VRCUrl.IsNullOrEmpty(currentUrl))
                 {
-                    retryAt = Mathf.Max(Time.realtimeSinceStartup, lastLoad + 5.1f);
+                    retryAt = Mathf.Max(Time.realtimeSinceStartup, lastLoad + PlaylistLimits.UrlLoadInterval);
                     message = "Loading…";
                     TryLoad();
                 }
