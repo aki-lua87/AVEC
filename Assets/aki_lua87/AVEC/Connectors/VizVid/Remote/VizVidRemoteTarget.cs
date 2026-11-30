@@ -25,7 +25,7 @@ namespace aki_lua87.CommonGestureRemote
             player.PlayAt(list, next, false); return RemoteResult.Ok;
         }
         public override bool _Ready() { return player != null && player.gameObject.activeInHierarchy && player.core != null; }
-        public override float _GetVolume() { return player == null || player.core == null ? 0f : player.core.Volume; }
+        public override float _GetVolume() { return player == null || player.core == null ? -1f : player.core.Volume; }
         public override void _SetVolume(float value) { if (!NetworkCalling.InNetworkCall && player != null && player.core != null) player.core.Volume = value; }
         public override bool _GetMute() { return player != null && player.core != null && player.core.Muted; }
         public override void _SetMute(bool value) { if (!NetworkCalling.InNetworkCall && player != null && player.core != null) player.core.Muted = value; }

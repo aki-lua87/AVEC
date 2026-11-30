@@ -5,6 +5,9 @@ using VRC.SDK3.UdonNetworkCalling;
 
 namespace aki_lua87.CommonGestureRemote
 {
+    // Overlaps PlaylistAdapter (volume, mute, playback) on purpose: the Remote package works without
+    // the Playlist package, and both are separate serialized components in existing scenes.
+    // Keep the conventions aligned: _GetVolume returns -1 when the volume cannot be read.
     // Targets keep their NetworkCalling.InNetworkCall guards even on "_" methods so that a call
     // chain started by a network event never operates the player (see PlaylistAdapter).
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
@@ -29,7 +32,13 @@ namespace aki_lua87.CommonGestureRemote
             if (action == RemoteActionIds.VolumeUp || action == RemoteActionIds.VolumeDown || action == RemoteActionIds.MuteToggle)
             {
                 if (action == RemoteActionIds.MuteToggle) _SetMute(!_GetMute());
-                else _SetVolume(Mathf.Clamp01(_GetVolume() + (action == RemoteActionIds.VolumeUp ? amount : -amount)));
+                else
+                {
+                    // -1 means the volume cannot be read; do not step from an unknown value.
+                    float volume = _GetVolume();
+                    if (volume < 0f) return RemoteResult.Unavailable;
+                    _SetVolume(Mathf.Clamp01(volume + (action == RemoteActionIds.VolumeUp ? amount : -amount)));
+                }
                 return RemoteResult.Ok;
             }
             return _Playback(action);

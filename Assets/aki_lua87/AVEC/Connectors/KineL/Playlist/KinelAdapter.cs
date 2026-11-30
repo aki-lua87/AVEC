@@ -13,7 +13,12 @@ namespace aki_lua87.CommonVideoPlaylist
         public UnityEngine.AudioSource[] audioSources = new UnityEngine.AudioSource[0];
         public UnityEngine.UI.Slider[] volumeSliders = new UnityEngine.UI.Slider[0];
         public Kinel.VideoPlayer.Udon.Module.AudioModule[] muteModules = new Kinel.VideoPlayer.Udon.Module.AudioModule[0];
-        public override float _GetVolume() { return audioSources.Length == 0 || audioSources[0] == null ? -1f : audioSources[0].volume; }
+        public override float _GetVolume()
+        {
+            // First assigned source; -1 when none is available.
+            for (int i = 0; i < audioSources.Length; i++) if (audioSources[i] != null) return audioSources[i].volume;
+            return -1f;
+        }
         public override int _SetVolume(float value)
         {
             if (NetworkCalling.InNetworkCall || !_Available() || audioSources.Length == 0) return PlaylistResult.Unavailable;

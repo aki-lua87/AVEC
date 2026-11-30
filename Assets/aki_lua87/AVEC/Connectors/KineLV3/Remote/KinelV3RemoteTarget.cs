@@ -15,7 +15,7 @@ namespace aki_lua87.CommonGestureRemote
         public KinelVariableSyncer syncer;
         public KinelAudioManager audioManager;
         public override bool _Ready() { return player != null && player.gameObject.activeInHierarchy && syncer != null && audioManager != null && player.NowSelectedMediaModule != null; }
-        public override float _GetVolume() { return audioManager == null ? 0f : audioManager.MasterVolume; }
+        public override float _GetVolume() { return audioManager == null ? -1f : audioManager.MasterVolume; }
         public override bool _GetMute() { return audioManager != null && audioManager.Mute; }
         public override void _SetVolume(float value) { if (!NetworkCalling.InNetworkCall && audioManager != null) audioManager.MasterVolume = Mathf.Clamp01(value); }
         public override void _SetMute(bool value) { if (!NetworkCalling.InNetworkCall && audioManager != null) audioManager.Mute = value; }

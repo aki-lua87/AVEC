@@ -29,7 +29,12 @@ namespace aki_lua87.CommonGestureRemote
         public Slider[] volumeSliders = new Slider[0];
         public AudioModule[] muteModules = new AudioModule[0];
         public override bool _Ready() { return player != null && player.gameObject.activeInHierarchy && player.GetVideoPlayerController() != null && audioSources.Length > 0; }
-        public override float _GetVolume() { return audioSources.Length > 0 && audioSources[0] != null ? audioSources[0].volume : 0f; }
+        public override float _GetVolume()
+        {
+            // First assigned source; -1 when none is available.
+            for (int i = 0; i < audioSources.Length; i++) if (audioSources[i] != null) return audioSources[i].volume;
+            return -1f;
+        }
         public override void _SetVolume(float value)
         {
             if (NetworkCalling.InNetworkCall || player == null) return;

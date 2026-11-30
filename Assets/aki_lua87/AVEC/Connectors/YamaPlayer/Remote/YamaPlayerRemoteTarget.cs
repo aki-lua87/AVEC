@@ -28,7 +28,7 @@ namespace aki_lua87.CommonGestureRemote
         }
         // Local audio does not depend on an open native UI or a loaded video handler.
         public override bool _Ready() { return controller != null && controller.gameObject.activeInHierarchy; }
-        public override float _GetVolume() { return controller == null ? 0f : controller.Volume; }
+        public override float _GetVolume() { return controller == null ? -1f : controller.Volume; }
         public override void _SetVolume(float value) { if (!NetworkCalling.InNetworkCall && controller != null) controller.Volume = value; }
         public override bool _GetMute() { return controller != null && controller.Mute; }
         public override void _SetMute(bool value) { if (!NetworkCalling.InNetworkCall && controller != null) controller.Mute = value; }
