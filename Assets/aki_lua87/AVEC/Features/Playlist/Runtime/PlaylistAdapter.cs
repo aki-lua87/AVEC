@@ -570,6 +570,8 @@ namespace aki_lua87.CommonVideoPlaylist
             return PlayQueued();
         }
 
+        // Random state of the current sequence; a tab default only applies before anything plays.
+        private bool CursorRandom() { return modeOverride >= 0 ? modeOverride == 1 : ActiveView() != null && randomSeed != 0; }
         public bool _IsRandomMode(PlaylistView view, int tab)
         {
             if (modeOverride >= 0) return modeOverride == 1;
@@ -604,8 +606,8 @@ namespace aki_lua87.CommonVideoPlaylist
         {
             if (NetworkCalling.InNetworkCall || requesting || !_Available()) return PlaylistResult.Unavailable;
             if (!_AcquireSequenceControl() || !CanWrite()) return PlaylistResult.Denied;
-            if (_GetNativeRepeat()) modeOverride = modeOverride == 2 ? previousMode : (_IsRandomMode(ActiveView(), 0) ? 1 : 0);
-            else { previousMode = _IsRandomMode(ActiveView(), 0) ? 1 : 0; modeOverride = 2; }
+            if (_GetNativeRepeat()) modeOverride = modeOverride == 2 ? previousMode : (CursorRandom() ? 1 : 0);
+            else { previousMode = CursorRandom() ? 1 : 0; modeOverride = 2; }
             _SetNativeMode(modeOverride);
             sequenceStart = cursorVideo;
             randomSeed = modeOverride == 1 ? Random.Range(1, int.MaxValue) : 0;
@@ -783,7 +785,6 @@ namespace aki_lua87.CommonVideoPlaylist
             queueVideos = syncedQueueVideos == null ? new int[0] : (int[])syncedQueueVideos.Clone();
             queueOnly = syncedQueueOnly;
             queueTitles = syncedQueueTitles == null ? new string[0] : (string[])syncedQueueTitles.Clone();
-            if (queueTitles.Length != queueViews.Length) queueTitles = new string[queueViews.Length];
             queueUrls = syncedQueueUrls == null ? new VRCUrl[0] : (VRCUrl[])syncedQueueUrls.Clone();
             queueSubmitters = syncedQueueSubmitters == null ? new string[0] : (string[])syncedQueueSubmitters.Clone();
             playingSubmitter = syncedPlayingSubmitter;
@@ -800,6 +801,7 @@ namespace aki_lua87.CommonVideoPlaylist
             if (queueViews.Length != queueVideos.Length || queueViews.Length != queueUrls.Length) {
                 queueViews = new int[0]; queueVideos = new int[0]; queueUrls = new VRCUrl[0];
             }
+            if (queueTitles.Length != queueViews.Length) queueTitles = new string[queueViews.Length];
             if (queueSubmitters.Length != queueViews.Length) queueSubmitters = new string[queueViews.Length];
             if (changed) { endPending = false; armed = false; }
             // Cursor and native URL can arrive in either order, including for late joiners.
@@ -867,7 +869,7 @@ namespace aki_lua87.CommonVideoPlaylist
                 if (_NativeReady())
                 {
                     armed = true;
-                    if (CanWrite()) _SetNativeMode(modeOverride == 2 ? 2 : queueOnly ? 0 : _IsRandomMode(ActiveView(), 0) ? 1 : 0);
+                    if (CanWrite()) _SetNativeMode(modeOverride == 2 ? 2 : queueOnly ? 0 : CursorRandom() ? 1 : 0);
                 }
             }
             else if (armed) _CancelSequence();
