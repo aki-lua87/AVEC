@@ -108,12 +108,10 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
         }
         static void TrimRows(List<Image> rows, int count)
         {
-            if (rows.Count > count) PlaylistRowPool.ForgetNetworkIds(rows.Skip(count).Select(row => row.gameObject));
-            for (int i = rows.Count - 1; i >= count; i--)
-            {
-                PlaylistUndo.DestroyObjectImmediate(rows[i].gameObject);
-                rows.RemoveAt(i);
-            }
+            if (rows.Count <= count) return;
+            PlaylistRowPool.RemoveGenerated(rows.Skip(count).Select(row => row.gameObject).ToList(), out _, out int hidden);
+            if (hidden > 0) Debug.LogWarning("[CVP] Prefabに含まれるタブ行" + hidden + "個は削除できないため非表示にしました。");
+            rows.RemoveRange(count, rows.Count - count);
         }
         public static void ApplyData(PlaylistSetup setup, bool recordUndo = true)
         {
@@ -256,8 +254,8 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 if (PlaylistSidebarPresentation.IsSectionDecoration(child)) continue;
                 doomed.Add(child.gameObject);
             }
-            PlaylistRowPool.ForgetNetworkIds(doomed);
-            foreach (var go in doomed) PlaylistUndo.DestroyObjectImmediate(go);
+            PlaylistRowPool.RemoveGenerated(doomed, out _, out int hidden);
+            if (hidden > 0) Debug.LogWarning("[CVP] " + content.name + ": Prefabに含まれる行" + hidden + "個は削除できないため非表示にしました。", content);
         }
         internal static Image Row(PlaylistSetup setup, GameObject template, Transform parent, string label, int index, bool tab)
         {

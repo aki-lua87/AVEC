@@ -77,7 +77,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 foreach (var click in row.GetComponentsInChildren<PlaylistButton>(true))
                     if (click.enqueue && click.transform != row.transform) doomed.Add(click.gameObject);
             int removed = 0, hidden = 0, forgotten = 0;
-            if (doomed.Count > 0) forgotten = Remove(doomed, out removed, out hidden);
+            if (doomed.Count > 0) forgotten = RemoveGenerated(doomed, out removed, out hidden);
             int created = 0;
             while (keep.Count < target) { keep.Add(Create(setup, keep)); created++; }
 
@@ -101,7 +101,8 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             Preview(view, keep);
             PlaylistVirtualization.Ensure(view);
             if (changed) PlaylistConnections.Save(view);
-            if (removed + hidden + created > 0)
+            // A migration always logs: the update guide asks users to save when this message appears.
+            if (migrating || removed + hidden + created > 0)
                 Debug.Log("[CVP] " + setup.name + ": " + (migrating ? "動画行を再利用方式に移行しました" : "動画行の数を調整しました") +
                     "（" + keep.Count + "行 / 追加" + created + " / 削除" + removed + " / Network ID記録の整理" + forgotten + "件）", setup);
             if (hidden > 0)
@@ -109,8 +110,9 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             return changed;
         }
 
-        // Deletes generated objects and their scene network ID records; Prefab-asset parts are hidden instead.
-        static int Remove(List<GameObject> targets, out int removed, out int hidden)
+        // Deletes generated objects and their scene network ID records. Prefab-asset parts cannot be
+        // deleted from an instance, so they are hidden and keep their records.
+        public static int RemoveGenerated(IEnumerable<GameObject> targets, out int removed, out int hidden)
         {
             var deletable = new List<GameObject>();
             hidden = 0;
