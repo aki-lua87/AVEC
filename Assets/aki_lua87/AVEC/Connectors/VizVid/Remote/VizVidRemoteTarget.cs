@@ -5,7 +5,7 @@ using JLChnToZ.VRC.VVMW;
 
 namespace aki_lua87.CommonGestureRemote
 {
-    [UdonBehaviourSyncMode(BehaviourSyncMode.NoVariableSync)]
+    [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class VizVidRemoteTarget : RemoteTarget
     {
         public FrontendHandler player;

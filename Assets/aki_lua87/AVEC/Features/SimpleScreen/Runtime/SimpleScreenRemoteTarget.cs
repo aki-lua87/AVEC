@@ -4,7 +4,7 @@ using aki_lua87.CommonGestureRemote;
 
 namespace aki_lua87.AVEC.SimpleScreen
 {
-    [UdonBehaviourSyncMode(BehaviourSyncMode.NoVariableSync)]
+    [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class SimpleScreenRemoteTarget : RemoteTarget
     {
         public SimpleScreenPlayer player;

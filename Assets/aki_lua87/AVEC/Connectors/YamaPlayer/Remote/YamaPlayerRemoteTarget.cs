@@ -6,7 +6,7 @@ using Yamadev.YamaStream.UI;
 
 namespace aki_lua87.CommonGestureRemote
 {
-    [UdonBehaviourSyncMode(BehaviourSyncMode.NoVariableSync)]
+    [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class YamaPlayerRemoteTarget : RemoteTarget
     {
         public UIController player;

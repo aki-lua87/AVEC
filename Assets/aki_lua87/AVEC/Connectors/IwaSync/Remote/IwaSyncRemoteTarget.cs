@@ -5,7 +5,7 @@ using HoshinoLabs.IwaSync3.Udon;
 
 namespace aki_lua87.CommonGestureRemote
 {
-    [UdonBehaviourSyncMode(BehaviourSyncMode.NoVariableSync)]
+    [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class IwaSyncRemoteTarget : RemoteTarget
     {
         public VideoCore player;

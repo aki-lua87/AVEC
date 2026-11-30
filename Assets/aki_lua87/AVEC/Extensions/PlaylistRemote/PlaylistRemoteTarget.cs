@@ -4,7 +4,7 @@ using aki_lua87.CommonVideoPlaylist;
 
 namespace aki_lua87.CommonGestureRemote
 {
-    [UdonBehaviourSyncMode(BehaviourSyncMode.NoVariableSync)]
+    [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class PlaylistRemoteTarget : RemoteTarget
     {
         public PlaylistView view;

@@ -8,7 +8,7 @@ using Kinel.VideoPlayer.V3.Udon.System.Component;
 
 namespace aki_lua87.CommonGestureRemote
 {
-    [UdonBehaviourSyncMode(BehaviourSyncMode.NoVariableSync)]
+    [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class KinelV3RemoteTarget : RemoteTarget
     {
         public KinelPlayerController player;

@@ -7,7 +7,7 @@ namespace aki_lua87.CommonGestureRemote
 {
     // Targets keep their NetworkCalling.InNetworkCall guards even on "_" methods so that a call
     // chain started by a network event never operates the player (see PlaylistAdapter).
-    [UdonBehaviourSyncMode(BehaviourSyncMode.NoVariableSync)]
+    [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public abstract class RemoteTarget : UdonSharpBehaviour
     {
         // Retained serialized output references for existing connectors.

@@ -7,7 +7,7 @@ using aki_lua87.CommonVideoPlaylist;
 
 namespace aki_lua87.AVEC.SimpleScreen
 {
-    [UdonBehaviourSyncMode(BehaviourSyncMode.NoVariableSync)]
+    [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class SimpleScreenUI : UdonSharpBehaviour
     {
         public SimpleScreenPlayer player;
