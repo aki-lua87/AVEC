@@ -620,11 +620,11 @@ namespace aki_lua87.CommonVideoPlaylist
         public void _RemoveUserDetails()
         {
             if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !enableUserList || !detailFromUserList || historyUrlPanel == null || !historyUrlPanel.activeSelf) return;
-            if (localUserData == null || !localUserData._Ready()) return;
+            if (localUserData == null || !localUserData._Ready() || VRCUrl.IsNullOrEmpty(detailPlaybackUrl)) return;
             // Resolve by URL again so list changes cannot delete a different row.
             int index = -1;
             for (int i = 0; i < localUserData._Count(); i++)
-                if (localUserData._Url(i).Get() == detailPlaybackUrl.Get()) { index = i; break; }
+                if (!VRCUrl.IsNullOrEmpty(localUserData._Url(i)) && localUserData._Url(i).Get() == detailPlaybackUrl.Get()) { index = i; break; }
             int result = index < 0 ? PlaylistResult.Invalid : localUserData._Remove(index);
             if (result == PlaylistResult.Ok) { _CloseHistoryUrl(); _RefreshUserList(); }
         }
@@ -1004,7 +1004,8 @@ namespace aki_lua87.CommonVideoPlaylist
         public int _StepTab(int direction)
         {
             if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || tabNames == null || tabNames.Length == 0) return PlaylistResult.NoTarget;
-            int next = (_SelectedTab() + (direction < 0 ? -1 : 1) + tabNames.Length) % tabNames.Length;
+            // From a special list (queue, history, saved), step into the first or last regular tab.
+            int next = selectedTab < 0 ? (direction < 0 ? tabNames.Length - 1 : 0) : (selectedTab + (direction < 0 ? -1 : 1) + tabNames.Length) % tabNames.Length;
             _SelectTab(next);
             return PlaylistResult.Ok;
         }
