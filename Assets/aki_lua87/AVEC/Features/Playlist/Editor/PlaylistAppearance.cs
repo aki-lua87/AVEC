@@ -10,47 +10,6 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
     public static class PlaylistAppearance
     {
         public const string ThemePath = PlaylistFactory.Root + "/Samples/Themes/DarkMono.asset";
-        public static PlaylistTheme DefaultTheme()
-        {
-            var theme = AssetDatabase.LoadAssetAtPath<PlaylistTheme>(ThemePath);
-            if (theme != null) return theme;
-            Directory.CreateDirectory(Path.GetDirectoryName(ThemePath)); AssetDatabase.Refresh();
-            theme = ScriptableObject.CreateInstance<PlaylistTheme>(); AssetDatabase.CreateAsset(theme, ThemePath); return theme;
-        }
-        public static void ApplyCompact(PlaylistSetup setup)
-        {
-            PlaylistUndo.RegisterFullObjectHierarchyUndo(setup.gameObject, "Compact playlist UI");
-            var root = setup.transform;
-            root.GetComponent<RectTransform>().sizeDelta = new Vector2(900, 560);
-            root.localScale = Vector3.one * .00135f;
-            var collider = root.GetComponent<BoxCollider>(); if (collider != null) collider.size = new Vector3(900,560,1);
-            Position(root, "Accent", 24,12,36,4);
-            Position(root, "Library title",24,18,640,42);
-            Position(root, "Divider",24,64,852,1);
-            Position(root, "Tab title",232,68,644,36);
-            Position(root, "Tabs",24,90,196,344);
-            Position(root, "Videos",232,90,644,344);
-            Position(root, "Status",24,510,852,30);
-            Hide(root,"Subtitle"); Hide(root,"Hint"); Hide(root,"Collections label");
-            var title = root.Find("Library title")?.GetComponent<Text>(); if (title != null) { title.text = "PLAYLIST"; title.fontSize = 26; }
-            if (setup.view.heading != null) setup.view.heading.fontSize = 22;
-            if (setup.view.status != null) { setup.view.status.fontSize = 18; setup.view.status.resizeTextForBestFit = true; setup.view.status.resizeTextMinSize = 14; setup.view.status.resizeTextMaxSize = 18; }
-            Row(setup.tabTemplate, 50, 22); Row(setup.videoTemplate, 58, 24);
-            FitTabLabel(setup.tabTemplate);
-            foreach (var layout in root.GetComponentsInChildren<VerticalLayoutGroup>(true)) { layout.spacing = 6;PlaylistConnections.Save(layout); }
-            foreach(var scroll in root.GetComponentsInChildren<ScrollRect>(true)) { scroll.verticalScrollbarVisibility=ScrollRect.ScrollbarVisibility.AutoHideAndExpandViewport;scroll.verticalScrollbarSpacing=4;PlaylistConnections.Save(scroll); }
-            EnsureControls(setup);
-            Position(root,"Playback mode",824,18,52,42);
-            PlaylistReleaseVersion.AlignWithBrand(setup.view);
-            foreach (var text in root.GetComponentsInChildren<Text>(true))
-            {
-                var font = AssetDatabase.LoadAssetAtPath<Font>(aki_lua87.AVEC.Editor.PackageLayout.Core + "/Fonts/ZenMaruGothic-Regular.ttf");
-                if (font != null) text.font = font;
-                PlaylistConnections.Save(text);
-            }
-            PlaylistConnections.Save(root.GetComponent<RectTransform>());if(collider!=null)PlaylistConnections.Save(collider);
-            ApplyTheme(setup); ReclaimStatusSpace(setup.view); UpdateHeaderPresentation(setup.view); PlaylistConnections.Save(setup.view); PlaylistConnections.Save(setup);
-        }
         public static void UpdateHeaderPresentation(PlaylistView view)
         {
             if (view == null) return;
@@ -148,15 +107,6 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 PlaylistConnections.Save(view.loadingIcon.transform);
             }
         }
-        static void Row(GameObject go,float height,int size)
-        {
-            if (go == null) return;
-            go.GetComponent<LayoutElement>().minHeight = go.GetComponent<LayoutElement>().preferredHeight = height;
-            go.GetComponent<RectTransform>().sizeDelta = new Vector2(196,height);
-            go.GetComponentInChildren<Text>(true).fontSize = size;
-            var label=go.GetComponentInChildren<Text>(true);label.resizeTextForBestFit=true;label.resizeTextMinSize=16;label.resizeTextMaxSize=size;
-            PlaylistConnections.Save(go.GetComponent<LayoutElement>());PlaylistConnections.Save(go.GetComponent<RectTransform>());PlaylistConnections.Save(label);
-        }
         public static void FitTabLabel(GameObject row)
         {
             if (row == null) return;
@@ -199,8 +149,6 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             PlaylistConnections.Save(rect);
             PlaylistConnections.Save(marquee);
         }
-        static void Hide(Transform root,string name) { var t=root.Find(name); if(t!=null){t.gameObject.SetActive(false);PlaylistConnections.Save(t.gameObject);} }
-        static void Position(Transform root,string name,float x,float y,float w,float h) { var t=root.Find(name); if(t!=null) Place(t.GetComponent<RectTransform>(),x,y,w,h); }
         public static void ApplyTheme(PlaylistSetup setup)
         {
             if (setup == null || setup.theme == null || setup.view == null) return;

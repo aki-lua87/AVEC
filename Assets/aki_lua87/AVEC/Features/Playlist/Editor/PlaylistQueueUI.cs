@@ -375,32 +375,6 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             PlaylistConnections.Save(view);
         }
 
-        // Only migrate the detail controls requested here; preserve authored panel bounds and styling.
-        public static void CompactDetailsLayout(PlaylistView view)
-        {
-            if (view.detailTitle == null || view.detailUrlInput == null || view.historyUrlPanel == null) return;
-            var title = view.detailTitle.rectTransform;
-            Undo.RecordObject(title, "Compact video detail title");
-            title.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 48);
-            PlaylistConnections.Save(title);
-            var input = view.detailUrlInput.GetComponent<RectTransform>();
-            Undo.RecordObject(input, "Compact video detail URL");
-            input.anchoredPosition = new Vector2(input.anchoredPosition.x, title.anchoredPosition.y - 56);
-            input.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 34);
-            PlaylistConnections.Save(input);
-            Undo.RecordObject(view.detailUrlInput, "Single line detail URL");
-            view.detailUrlInput.lineType = InputField.LineType.SingleLine;
-            PlaylistConnections.Save(view.detailUrlInput);
-            foreach (string name in new[] { "Play video", "Queue video", "Close URL" })
-            {
-                var node = view.historyUrlPanel.transform.Find(name) as RectTransform;
-                if (node == null) continue;
-                Undo.RecordObject(node, "Compact video detail actions");
-                node.anchoredPosition = new Vector2(node.anchoredPosition.x, input.anchoredPosition.y - (name == "Close URL" ? 100 : 50));
-                PlaylistConnections.Save(node);
-            }
-            PlaceDetailFooter(view);
-        }
 
         public static void EnsureLoadingIcon(PlaylistView view)
         {

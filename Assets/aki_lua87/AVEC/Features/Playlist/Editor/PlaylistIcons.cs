@@ -12,15 +12,8 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             return Create(name, false);
         }
 
-        // Refresh only the five shared tab images, preserving GUIDs, importer settings,
-        // scene/Prefab references, and every authored layout or appearance override.
-        public static void RegenerateTabIcons()
-        {
-            foreach (var name in new[] { "tab-static", "tab-dynamic", "tab-history", "tab-queue", "tab-user" })
-                Create(name, true);
-        }
 
-        static Sprite Create(string name, bool regenerate)
+        internal static Sprite Create(string name, bool regenerate)
         {
             string path=PlaylistFactory.Root+"/Icons/"+name+".png";
             var sprite=AssetDatabase.LoadAssetAtPath<Sprite>(path);if(sprite!=null && !regenerate)return sprite;
@@ -103,13 +96,6 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             }
         }
         static void Arrow(Color32[] pixels,int x,int y) { Line(pixels,x,y,x-9,y+9);Line(pixels,x,y,x-9,y-9); }
-        static void Arc(Color32[] pixels,float x,float y,float radius,float start,float end)
-        {
-            for(float angle=start;angle<end;angle+=4f) {
-                float a=angle*Mathf.Deg2Rad,b=Mathf.Min(angle+4,end)*Mathf.Deg2Rad;
-                Line(pixels,x+Mathf.Cos(a)*radius,y+Mathf.Sin(a)*radius,x+Mathf.Cos(b)*radius,y+Mathf.Sin(b)*radius);
-            }
-        }
         static void Line(Color32[] pixels,float ax,float ay,float bx,float by)
         {
             var a=new Vector2(ax,ay);var d=new Vector2(bx-ax,by-ay);

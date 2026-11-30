@@ -96,6 +96,9 @@ crashlytics-build.properties
 !/Assets/aki_lua87/Editor/CommonAssetsReleaseValidation.cs.meta
 !/Assets/aki_lua87/Editor/CommonAssetsReleasePreparation.cs
 !/Assets/aki_lua87/Editor/CommonAssetsReleasePreparation.cs.meta
+# Development-only authoring tools (invoked through UnityMCP); not packaged.
+!/Assets/aki_lua87/Editor/DevTools/
+!/Assets/aki_lua87/Editor/DevTools.meta
 /Packages/
 /ProjectSettings/
 /.Validation/

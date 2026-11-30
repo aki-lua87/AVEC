@@ -14,27 +14,6 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
     {
 
 
-        // Narrow migration: retain the screen, its layout and every data/connection override.
-        public static void RefreshShape(PlaylistTabletTouch tablet)
-        {
-            if (tablet == null) return;
-            if (tablet.surface != null)
-                foreach (var collider in tablet.surface.GetComponents<Collider>())
-                {
-                    Undo.RecordObject(collider.gameObject, "Nonblocking tablet screen");
-                    collider.gameObject.layer = 13;
-                    PlaylistConnections.Save(collider.gameObject);
-                }
-            foreach (string name in new[] { "Left grip", "Right grip", "Top grip", "Bottom grip" })
-            {
-                var grip = tablet.transform.Find(name);
-                if (grip == null) continue;
-                var renderer = grip.GetComponent<Renderer>();
-                if (renderer != null) { Undo.RecordObject(renderer, "Rectangular tablet frame"); renderer.enabled = false; PlaylistConnections.Save(renderer); }
-                var collider = grip.GetComponent<Collider>();
-                if (collider != null) { Undo.RecordObject(collider, "Nonblocking tablet frame"); collider.enabled = false; PlaylistConnections.Save(collider); }
-            }
-        }
 
         public static void RefreshBindings(PlaylistSetup setup)
         {

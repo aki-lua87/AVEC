@@ -54,7 +54,6 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
         static bool EqualUrls(List<VRCUrl> expected, VRCUrl[] actual) => actual != null &&
             expected.Count == actual.Length && expected.Select(u => u.Get()).SequenceEqual(actual.Select(u => u?.Get() ?? ""));
 
-        public static bool DataMatches(PlaylistSetup setup) => setup != null && setup.view != null && new Data(setup.data).Matches(setup.view);
 
         public static void ValidateDataRows(PlaylistSetup setup)
         {
