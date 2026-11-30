@@ -10,3 +10,7 @@ iwaSync3、KineL V2・V3、VizVid、YamaPlayer、およびCore同梱のAVEC-Simp
 ## 更新する
 
 更新は[インストール](../getting-started/installation.md)と同じ方法で、使用中のパッケージを上書きインポートします。既存UIや保存用オブジェクトを削除・再作成する必要はありません。
+
+:::warning
+Core・Connector・Extensionは、同じリリースのものにそろえて更新してください。一部のパッケージだけを新しくすると、コンパイルエラーになる場合があります。
+:::

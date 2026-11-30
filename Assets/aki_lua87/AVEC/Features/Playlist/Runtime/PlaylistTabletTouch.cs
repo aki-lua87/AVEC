@@ -34,15 +34,15 @@ namespace aki_lua87.CommonVideoPlaylist
 
         public int _Summon()
         {
-            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall) return 0;
+            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall) return PlaylistResult.Unavailable;
             var player = Networking.LocalPlayer;
-            if (!Utilities.IsValid(player) || !gameObject.activeInHierarchy) return 4;
-            if (pickup != null && pickup.IsHeld) return 2;
+            if (!Utilities.IsValid(player) || !gameObject.activeInHierarchy) return PlaylistResult.NoTarget;
+            if (pickup != null && pickup.IsHeld) return PlaylistResult.Denied;
             var sync = GetComponent<VRC.SDK3.Components.VRCObjectSync>();
             if (sync != null)
             {
                 Networking.SetOwner(player, gameObject);
-                if (!Networking.IsOwner(gameObject)) return 2;
+                if (!Networking.IsOwner(gameObject)) return PlaylistResult.Denied;
                 sync.FlagDiscontinuity();
             }
             var head = player.GetTrackingData(VRCPlayerApi.TrackingDataType.Head);
@@ -50,7 +50,7 @@ namespace aki_lua87.CommonVideoPlaylist
             var body = GetComponent<Rigidbody>();
             if (body != null) { body.velocity = Vector3.zero; body.angularVelocity = Vector3.zero; }
             transform.SetPositionAndRotation(head.position + head.rotation * new Vector3(0f, -.15f * scale, .65f * scale), head.rotation);
-            return 1;
+            return PlaylistResult.Ok;
         }
 
         void Start()

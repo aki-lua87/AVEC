@@ -25,6 +25,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
 
     public static class PlaylistConnections
     {
+        public const string HistoryObjectName = "AVEC Playlist History";
         // Editor-only type lookup. Core has no compiled references to optional players.
         public static string[] Kinds => ConnectorRegistry.All.Select(d => d.DisplayName).ToArray();
         public static string[] PlayerTypes => ConnectorRegistry.All.Select(d => d.PlayerType).ToArray();
@@ -66,6 +67,8 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             if (setup.view.adapter == null || setup.view.adapter.GetType() != type) return "接続アダプターが不正です。「接続設定を修復」で修正してください。";
             if (Authority(setup.player, kind) == null || setup.view.adapter.gameObject != Authority(setup.player, kind).gameObject) return "連続再生用の接続設定を更新してください。「接続設定を修復」で更新できます。";
             if (Array.IndexOf(setup.view.adapter.views, setup.view) < 0) return "プレイリストの連続再生参照が未設定です。「接続設定を修復」で更新してください。";
+            var history = setup.view.adapter.historySync;
+            if (history == null || history.transform.parent != setup.view.adapter.transform || history.adapter != setup.view.adapter) return "再生履歴の同期設定を更新してください。「接続設定を修復」で更新できます。";
             var customError = ConnectorRegistry.All[kind].ValidatePlaylist?.Invoke(setup.view.adapter, setup.player);
             if (customError != null) return customError;
             return null;
@@ -111,6 +114,30 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 Save(listener);
                 if (UdonSharpEditorUtility.GetBackingUdonBehaviour(listener)?.programSource == null) throw new InvalidOperationException("Sequence listener program is missing.");
             }
+            // History is synced by its own behaviour on a child GameObject. It must not be added to the
+            // adapter's GameObject: uploaded scenes record that object's synced components with its
+            // network ID, and the SDK refuses to build when they change.
+            var historySync = adapter.historySync != null && adapter.historySync.transform.parent == authority.transform ? adapter.historySync : null;
+            if (historySync == null)
+            {
+                var historyObject = new GameObject(HistoryObjectName);
+                Undo.RegisterCreatedObjectUndo(historyObject, "Add playlist history sync");
+                historyObject.transform.SetParent(authority.transform, false);
+                historySync = (PlaylistHistorySync)UdonSharpUndo.AddComponent(historyObject, typeof(PlaylistHistorySync));
+            }
+            Undo.RecordObject(historySync, "Connect playlist history");
+            historySync.adapter = adapter;
+            adapter.historySync = historySync;
+            var historyBacking = UdonSharpEditorUtility.GetBackingUdonBehaviour(historySync);
+            if (historyBacking?.programSource == null) throw new InvalidOperationException("History sync program is missing.");
+            // A new UdonBehaviour starts as Continuous until UdonSharp's next sync-mode pass; this runs
+            // right before Play/upload, so set the declared Manual mode now.
+            if (historyBacking.SyncMethod != VRC.SDKBase.Networking.SyncType.Manual)
+            {
+                Undo.RecordObject(historyBacking, "Set playlist history sync mode");
+                historyBacking.SyncMethod = VRC.SDKBase.Networking.SyncType.Manual;
+            }
+            Save(historySync);
             var linkedViews = new List<PlaylistView>();
             foreach (var other in UnityEngine.Object.FindObjectsOfType<PlaylistSetup>(true))
             {

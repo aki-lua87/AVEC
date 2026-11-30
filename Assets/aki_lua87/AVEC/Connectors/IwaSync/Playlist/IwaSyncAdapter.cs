@@ -29,25 +29,25 @@ namespace aki_lua87.CommonVideoPlaylist
         public override float _GetVolume() { return player == null ? -1f : UnityEngine.Mathf.InverseLerp(player.minVolume, player.maxVolume, player.volume); }
         public override int _SetVolume(float value)
         {
-            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !_Available()) return 0;
-            player.volume = UnityEngine.Mathf.Lerp(player.minVolume, player.maxVolume, UnityEngine.Mathf.Clamp01(value)); return 1;
+            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !_Available()) return PlaylistResult.Unavailable;
+            player.volume = UnityEngine.Mathf.Lerp(player.minVolume, player.maxVolume, UnityEngine.Mathf.Clamp01(value)); return PlaylistResult.Ok;
         }
         public override bool _IsPlaybackRunning() { return player != null && player.isPlaying && !player.paused; }
         public override bool _GetMute() { return player != null && player.muted; }
         public override int _SetMute(bool value)
         {
-            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !_Available()) return 0;
+            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !_Available()) return PlaylistResult.Unavailable;
             player.muted = value;
-            return 1;
+            return PlaylistResult.Ok;
         }
         public override int _ControlPlayback(bool stop)
         {
-            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !_Available()) return 0;
-            if (!stop && !player.isPlaying) return 4;
-            if (!_AcquireSequenceControl()) return 2;
-            if (!player.isPlaying) return 4;
+            if (VRC.SDK3.UdonNetworkCalling.NetworkCalling.InNetworkCall || !_Available()) return PlaylistResult.Unavailable;
+            if (!stop && !player.isPlaying) return PlaylistResult.NoTarget;
+            if (!_AcquireSequenceControl()) return PlaylistResult.Denied;
+            if (!player.isPlaying) return PlaylistResult.NoTarget;
             if (stop) player.Pause(); else player.Play();
-            player.RequestSerialization(); return 1;
+            player.RequestSerialization(); return PlaylistResult.Ok;
         }
         public IwaSyncSequenceListener sequenceListener;
         public override void _SetNativeMode(int mode) { if (player == null) return; player.loop = mode == 2; player.RequestSerialization(); }
@@ -70,14 +70,14 @@ namespace aki_lua87.CommonVideoPlaylist
         }
         public override int _Request(VRCUrl url, string title)
         {
-            if (!_Available() || !Utilities.IsValid(Networking.LocalPlayer)) return 0;
-            if (VRCUrl.IsNullOrEmpty(url)) return 3;
-            if (player.locked && !Networking.IsMaster && !(player.isAllowInstanceOwner && Networking.LocalPlayer.isInstanceOwner)) return 2;
+            if (!_Available() || !Utilities.IsValid(Networking.LocalPlayer)) return PlaylistResult.Unavailable;
+            if (VRCUrl.IsNullOrEmpty(url)) return PlaylistResult.Invalid;
+            if (player.locked && !Networking.IsMaster && !(player.isAllowInstanceOwner && Networking.LocalPlayer.isInstanceOwner)) return PlaylistResult.Denied;
             player.TakeOwnership();
-            if (!Networking.IsOwner(player.gameObject)) return 2;
+            if (!Networking.IsOwner(player.gameObject)) return PlaylistResult.Denied;
             player.PlayURL(streamMode ? 0x20u : 0x10u, url);
             player.RequestSerialization();
-            return 1;
+            return PlaylistResult.Ok;
         }
     }
 }

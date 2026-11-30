@@ -24,9 +24,13 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             return Contrast(Color.black, background) >= Contrast(Color.white, background) ? Color.black : Color.white;
         }
 
+        // Every theme color write goes through SetColor/SetButtonColors, so the marker is honored everywhere.
+        public static bool IsIgnored(Component component) =>
+            component != null && component.GetComponentInParent<PlaylistThemeIgnore>(true) != null;
+
         public static void SetColor(Graphic graphic, Color color)
         {
-            if (graphic == null || graphic.color == color) return;
+            if (graphic == null || graphic.color == color || IsIgnored(graphic)) return;
             PlaylistUndo.RecordObject(graphic, "Update playlist control color");
             graphic.color = color;
             PlaylistConnections.Save(graphic);
@@ -34,7 +38,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
 
         public static void SetButtonColors(Button button, ColorBlock colors)
         {
-            if (button.colors == colors) return;
+            if (button == null || button.colors == colors || IsIgnored(button)) return;
             PlaylistUndo.RecordObject(button, "Apply playlist button colors");
             button.colors = colors;
             PlaylistConnections.Save(button);

@@ -32,6 +32,10 @@ Unityで配置したオブジェクトを選び、Inspectorに表示される設
 
 自分で作成したプレイリストデータは`Assets/AVECUserData/`などへ保存し、シーンと一緒にバックアップしてください。
 
+## テーマの対象外（Theme Ignore）
+
+プレイリスト内のオブジェクトに追加すると、そのオブジェクトと子オブジェクトにテーマの色を適用しなくなります。Add Componentの **AVEC > Playlist > Theme Ignore** から追加します。使い方は[見た目の設定](../guides/appearance.md#テーマの色を適用しないオブジェクト)を参照してください。
+
 ## リモコン設定（RemoteSetup）
 
 | 設定 | 役割 |

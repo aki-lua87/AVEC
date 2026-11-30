@@ -87,46 +87,6 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             PlaylistConnections.Save(clip); PlaylistConnections.Save(rect); PlaylistConnections.Save(label);
         }
 
-        // Creates a separate, unconnected distribution template from the existing owned prefab.
-        public static void CreatePrefab()
-        {
-            if (AssetDatabase.LoadMainAssetAtPath(PrefabPath) != null)
-                throw new InvalidOperationException("Compact prefab already exists; edit it without regenerating it.");
-            var root = PrefabUtility.LoadPrefabContents("Assets/aki_lua87/AVEC/Prefabs/AVEC-VideoPlaylist.prefab");
-            try
-            {
-                root.name = "AVEC-VideoPlaylistCompact";
-                var setup = root.GetComponent<PlaylistSetup>();
-                var view = setup.view;
-                var picker = new GameObject("List picker", typeof(RectTransform), typeof(Image), typeof(Button));
-                picker.layer = root.layer; picker.transform.SetParent(root.transform, false);
-                picker.GetComponent<Image>().color = view.selectedColor;
-                var label = UnityEngine.Object.Instantiate(root.transform.Find("Library title").GetComponent<Text>(), picker.transform, false);
-                label.name = "Label"; label.text = "再生キュー  ▾"; label.fontSize = 20;
-                label.resizeTextForBestFit = true; label.resizeTextMinSize = 14; label.resizeTextMaxSize = 20;
-                label.alignment = TextAnchor.MiddleLeft; label.supportRichText = false; label.raycastTarget = false;
-                label.rectTransform.anchorMin = Vector2.zero; label.rectTransform.anchorMax = Vector2.one;
-                label.rectTransform.offsetMin = new Vector2(12, 4); label.rectTransform.offsetMax = new Vector2(-12, -4);
-                view.listPickerPanel = root.transform.Find("Tabs").gameObject;
-                view.listPickerLabel = label;
-                EnsurePickerDismiss(view);
-                var button = picker.GetComponent<Button>(); button.targetGraphic = picker.GetComponent<Image>();
-                button.colors = root.transform.Find("Play").GetComponent<Button>().colors;
-                button.navigation = new Navigation { mode = Navigation.Mode.None };
-                UnityEventTools.AddStringPersistentListener(button.onClick, UdonSharpEditorUtility.GetBackingUdonBehaviour(view).SendCustomEvent, nameof(PlaylistView._ToggleListPicker));
-                ((RectTransform)root.transform).sizeDelta = new Vector2(440, 560);
-                var collider = root.GetComponent<BoxCollider>(); if (collider != null) collider.size = new Vector3(440, 560, collider.size.z);
-                // Only the new clone gains the missing saved-list capacity; existing scene UI is untouched.
-                PlaylistPresentation.ScrollUserList(view);
-                Refresh(setup);
-                // Initialize only the new prefab's palette from its selected theme.
-                PlaylistAppearance.ApplyTheme(setup);
-                view.listPickerPanel.SetActive(false);
-                PlaylistConnections.Save(view); PlaylistConnections.Save(setup);
-                PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
-            }
-            finally { PrefabUtility.UnloadPrefabContents(root); }
-        }
 
         public static void Refresh(PlaylistSetup setup)
         {
@@ -384,20 +344,6 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             }
         }
 
-        public static void EnsurePickerDismiss(PlaylistView view)
-        {
-            if (view.listPickerPanel == null || view.listPickerPanel.transform.Find("List picker dismiss viewport") != null) return;
-            // "viewport" also keeps theme passes from recoloring this transparent click target.
-            var go = new GameObject("List picker dismiss viewport", typeof(RectTransform), typeof(Image), typeof(Button));
-            go.layer = view.gameObject.layer; go.transform.SetParent(view.listPickerPanel.transform, false);
-            go.transform.SetAsFirstSibling();
-            PlaylistAppearance.Place((RectTransform)go.transform, -20, -138, 440, 560);
-            go.GetComponent<Image>().color = Color.clear;
-            var button = go.GetComponent<Button>(); button.targetGraphic = go.GetComponent<Image>();
-            button.transition = Selectable.Transition.None;
-            button.navigation = new Navigation { mode = Navigation.Mode.None };
-            UnityEventTools.AddStringPersistentListener(button.onClick, UdonSharpEditorUtility.GetBackingUdonBehaviour(view).SendCustomEvent, nameof(PlaylistView._CloseListPicker));
-        }
 
         public static void UserFooter(PlaylistView view)
         {

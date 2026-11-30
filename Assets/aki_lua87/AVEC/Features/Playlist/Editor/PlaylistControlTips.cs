@@ -18,11 +18,12 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             if (root == null) return;
             if (view.controlTip == null)
             {
+                // Wire an existing panel only. UI without one simply has no control tips.
                 var existing = root.Find("Control tip") as RectTransform;
+                if (existing == null) return;
                 Undo.RecordObject(view, "Wire local control tips");
-                view.controlTip = existing == null ? CreatePanel(view) : existing;
+                view.controlTip = existing;
                 view.controlTipLabel = view.controlTip.GetComponentInChildren<Text>(true);
-                if (existing == null) ApplyColors(setup);
                 PlaylistConnections.Save(view);
             }
             var targets = new[] {
@@ -89,36 +90,6 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             }
             UnityEventTools.AddStringPersistentListener(entry.callback, backing.SendCustomEvent, method);
             PlaylistConnections.Save(trigger);
-        }
-        static RectTransform CreatePanel(PlaylistView view)
-        {
-            var go = new GameObject("Control tip", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
-            go.layer = view.gameObject.layer;
-            go.transform.SetParent(view.transform, false);
-            Undo.RegisterCreatedObjectUndo(go, "Add local control tip panel");
-            var rect = (RectTransform)go.transform;
-            rect.sizeDelta = new Vector2(244, 34);
-            var background = go.GetComponent<Image>();
-            background.raycastTarget = false;
-            var group = go.GetComponent<CanvasGroup>();
-            group.blocksRaycasts = false;
-            group.interactable = false;
-            var labelGo = new GameObject("Tip label", typeof(RectTransform), typeof(Text));
-            labelGo.layer = go.layer;
-            labelGo.transform.SetParent(rect, false);
-            var label = labelGo.GetComponent<Text>();
-            label.font = view.connectionLabel == null ? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf") : view.connectionLabel.font;
-            label.fontSize = 16;
-            label.alignment = TextAnchor.MiddleCenter;
-            label.supportRichText = false;
-            label.raycastTarget = false;
-            label.text = "";
-            label.rectTransform.anchorMin = Vector2.zero;
-            label.rectTransform.anchorMax = Vector2.one;
-            label.rectTransform.offsetMin = new Vector2(8, 4);
-            label.rectTransform.offsetMax = new Vector2(-8, -4);
-            go.SetActive(false);
-            return rect;
         }
     }
 }

@@ -25,13 +25,13 @@ namespace aki_lua87.CommonVideoPlaylist
         public override bool _GetMute() { return audioManager != null && audioManager.Mute; }
         public override int _SetVolume(float value)
         {
-            if (NetworkCalling.InNetworkCall || !_Available() || audioManager == null) return 0;
-            audioManager.MasterVolume = Mathf.Clamp01(value); return 1;
+            if (NetworkCalling.InNetworkCall || !_Available() || audioManager == null) return PlaylistResult.Unavailable;
+            audioManager.MasterVolume = Mathf.Clamp01(value); return PlaylistResult.Ok;
         }
         public override int _SetMute(bool value)
         {
-            if (NetworkCalling.InNetworkCall || !_Available() || audioManager == null) return 0;
-            audioManager.Mute = value; return 1;
+            if (NetworkCalling.InNetworkCall || !_Available() || audioManager == null) return PlaylistResult.Unavailable;
+            audioManager.Mute = value; return PlaylistResult.Ok;
         }
         public override bool _AcquireSequenceControl()
         {
@@ -42,18 +42,18 @@ namespace aki_lua87.CommonVideoPlaylist
         }
         public override int _Request(VRCUrl url, string title)
         {
-            if (NetworkCalling.InNetworkCall || !_Available()) return 0;
-            if (VRCUrl.IsNullOrEmpty(url)) return 3;
-            if (!_AcquireSequenceControl()) return 2;
-            player.LoadUrl(url); return 1;
+            if (NetworkCalling.InNetworkCall || !_Available()) return PlaylistResult.Unavailable;
+            if (VRCUrl.IsNullOrEmpty(url)) return PlaylistResult.Invalid;
+            if (!_AcquireSequenceControl()) return PlaylistResult.Denied;
+            player.LoadUrl(url); return PlaylistResult.Ok;
         }
         public override int _ControlPlayback(bool stop)
         {
-            if (NetworkCalling.InNetworkCall || !_Available()) return 0;
-            if (!_NativeReady()) return 4;
-            if (!_AcquireSequenceControl()) return 2;
+            if (NetworkCalling.InNetworkCall || !_Available()) return PlaylistResult.Unavailable;
+            if (!_NativeReady()) return PlaylistResult.NoTarget;
+            if (!_AcquireSequenceControl()) return PlaylistResult.Denied;
             if (stop) player.NowSelectedMediaModule.Pause(); else player.NowSelectedMediaModule.Play();
-            return 1;
+            return PlaylistResult.Ok;
         }
         public override void _SetNativeMode(int mode)
         {

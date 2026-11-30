@@ -4,7 +4,7 @@ using aki_lua87.CommonGestureRemote;
 
 namespace aki_lua87.AVEC.SimpleScreen
 {
-    [UdonBehaviourSyncMode(BehaviourSyncMode.NoVariableSync)]
+    [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class SimpleScreenRemoteTarget : RemoteTarget
     {
         public SimpleScreenPlayer player;
@@ -15,13 +15,13 @@ namespace aki_lua87.AVEC.SimpleScreen
         public override void _SetMute(bool value) { if (!NetworkCalling.InNetworkCall && player != null) player._SetMute(value); }
         public override int _Playback(int action)
         {
-            if (NetworkCalling.InNetworkCall || !_Ready()) return 0;
-            if (action == 21) action = player._Playing() ? 12 : 13;
-            if (action == 8) return player._Stop();
-            if (action == 12 || action == 13) return player._Pause(action == 12);
-            if (action == 17) return player._Restart();
-            if (action == 16 || action == 19) return player._SetRepeat(action == 19 || !player._Repeat());
-            return 5;
+            if (NetworkCalling.InNetworkCall || !_Ready()) return RemoteResult.Unavailable;
+            if (action == RemoteActionIds.PlaybackToggle) action = player._Playing() ? RemoteActionIds.Pause : RemoteActionIds.Resume;
+            if (action == RemoteActionIds.StopPlayback) return player._Stop();
+            if (action == RemoteActionIds.Pause || action == RemoteActionIds.Resume) return player._Pause(action == RemoteActionIds.Pause);
+            if (action == RemoteActionIds.Restart) return player._Restart();
+            if (action == RemoteActionIds.RepeatToggle || action == RemoteActionIds.RepeatOne) return player._SetRepeat(action == RemoteActionIds.RepeatOne || !player._Repeat());
+            return RemoteResult.Unsupported;
         }
     }
 }

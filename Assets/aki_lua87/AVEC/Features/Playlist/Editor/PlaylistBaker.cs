@@ -54,7 +54,6 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
         static bool EqualUrls(List<VRCUrl> expected, VRCUrl[] actual) => actual != null &&
             expected.Count == actual.Length && expected.Select(u => u.Get()).SequenceEqual(actual.Select(u => u?.Get() ?? ""));
 
-        public static bool DataMatches(PlaylistSetup setup) => setup != null && setup.view != null && new Data(setup.data).Matches(setup.view);
 
         public static void ValidateDataRows(PlaylistSetup setup)
         {
@@ -296,20 +295,33 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             image.color = setup.view.normalColor;
             return image;
         }
+        // Play and upload fill an empty destination when exactly one candidate exists and
+        // repair outdated connections, which also migrates scenes from older releases.
+        // Every automatic change is logged; unrepairable problems are reported by the callers.
         public static void BakeLoaded()
         {
             PlaylistRemoteToggle.EnsureLoaded();
             foreach (var setup in UnityEngine.Object.FindObjectsOfType<PlaylistSetup>(true))
                 if (setup.gameObject.scene.IsValid() && PrefabStageUtility.GetPrefabStage(setup.gameObject) == null)
                 {
-                    PlaylistConnections.AutoConnect(setup);
+                    if (PlaylistConnections.AutoConnect(setup))
+                        Debug.Log("[CVP] " + setup.name + ": 接続先が未設定のため、" + PlaylistConnections.Label(setup.player) + " に自動接続しました。", setup);
+                    string outdated = setup.player != null ? PlaylistConnections.Validate(setup) : null;
+                    if (outdated != null && PlaylistConnections.Connect(setup, setup.player) && PlaylistConnections.Validate(setup) == null)
+                        Debug.Log("[CVP] " + setup.name + ": 接続設定を自動で修復しました（" + outdated + "）", setup);
                     PlaylistControlTips.Ensure(setup);
-                    if (setup.player != null && PlaylistConnections.Validate(setup) != null) PlaylistConnections.Connect(setup, setup.player);
                     if (setup.view != null) RecordUdon(setup.view);
                     ApplyData(setup, false);
-                    using (new PlaylistUndo.Scope(false)) PlaylistAppearance.ApplyTheme(setup);
+                    using (new PlaylistUndo.Scope(false))
+                    {
+                        PlaylistQueueUI.RepairQueueFooter(setup);
+                        PlaylistAppearance.ApplyTheme(setup);
+                    }
                 }
         }
+        // A playlist with neither a player nor an adapter is intentionally left unconnected.
+        public static string ConnectionProblem(PlaylistSetup setup) =>
+            setup.player == null && setup.view != null && setup.view.adapter == null ? null : PlaylistConnections.Validate(setup);
     }
     [InitializeOnLoad]
     public static class PlaylistPlayBake
@@ -318,7 +330,15 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
         static void OnPlay(PlayModeStateChange state)
         {
             if (state != PlayModeStateChange.ExitingEditMode) return;
-            try { PlaylistBaker.BakeLoaded(); }
+            try
+            {
+                PlaylistBaker.BakeLoaded();
+                foreach (var setup in UnityEngine.Object.FindObjectsOfType<PlaylistSetup>(true))
+                {
+                    string problem = PlaylistBaker.ConnectionProblem(setup);
+                    if (problem != null) Debug.LogWarning("[CVP] " + setup.name + ": " + problem, setup);
+                }
+            }
             catch (Exception e) { Debug.LogException(e); EditorApplication.isPlaying = false; }
         }
     }
@@ -332,8 +352,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 PlaylistBaker.BakeLoaded();
                 foreach (var setup in UnityEngine.Object.FindObjectsOfType<PlaylistSetup>(true))
                 {
-                    if (setup.player == null && setup.view != null && setup.view.adapter == null) continue;
-                    string problem = PlaylistConnections.Validate(setup);
+                    string problem = PlaylistBaker.ConnectionProblem(setup);
                     if (problem != null) { Debug.LogError("[CVP] " + setup.name + ": " + problem, setup); return false; }
                 }
                 return true;

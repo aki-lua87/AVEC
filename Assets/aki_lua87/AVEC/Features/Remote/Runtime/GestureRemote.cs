@@ -177,14 +177,14 @@ namespace aki_lua87.CommonGestureRemote
             int selected = match;
             match = -1; // Consume BEFORE dispatch: repeated releases cannot repeat the action.
             int result = Execute(selected);
-            string message = result == 1 ? labels[selected] + " / 操作しました" :
-                result == 2 ? "操作権限がありません" : result == 3 ? "設定・URLを確認してください" :
-                result == 4 ? "対象の動画がありません" : result == 5 ? "接続・画面設定を確認してください" :
-                result == 6 ? "自分のプレイヤーがOFFです" : result == 7 ? "読み込み待機中です" : "接続先が無効です";
-            if (result == 1 && actions[selected] == 22) message = summonEnabled ? "呼び出し：ON" : "呼び出し：OFF";
-            if (actions[selected] == 23 && result == 4) message = "タブレットが設置されていません";
-            if (actions[selected] == 23 && result == 2) message = "タブレットは使用中です";
-            Show(message, result == 1 ? matchedColor : new Color(1f, .55f, .3f));
+            string message = result == RemoteResult.Ok ? labels[selected] + " / 操作しました" :
+                result == RemoteResult.Denied ? "操作権限がありません" : result == RemoteResult.Invalid ? "設定・URLを確認してください" :
+                result == RemoteResult.NoTarget ? "対象の動画がありません" : result == RemoteResult.Unsupported ? "接続・画面設定を確認してください" :
+                result == RemoteResult.PlayerOff ? "自分のプレイヤーがOFFです" : result == RemoteResult.Busy ? "読み込み待機中です" : "接続先が無効です";
+            if (result == RemoteResult.Ok && actions[selected] == RemoteActionIds.SummonToggle) message = summonEnabled ? "呼び出し：ON" : "呼び出し：OFF";
+            if (actions[selected] == RemoteActionIds.SummonTablet && result == RemoteResult.NoTarget) message = "タブレットが設置されていません";
+            if (actions[selected] == RemoteActionIds.SummonTablet && result == RemoteResult.Denied) message = "タブレットは使用中です";
+            Show(message, result == RemoteResult.Ok ? matchedColor : new Color(1f, .55f, .3f));
             hideAt = Time.time + 1.8f;
         }
         public override void PostLateUpdate()
@@ -338,7 +338,7 @@ namespace aki_lua87.CommonGestureRemote
             strokeTip = desktop ? startTip + basis * new Vector3(relative.x, relative.y, 0) : tip.position;
             AddTrail(strokeTip);
         }
-        // Pure geometric recognizer, also exercised by the Editor regression suite.
+        // Pure geometric recognizer (no scene or player state).
         private void BeginStroke()
         {
             anchor = Vector2.zero; path = ""; lastDirection = ""; match = -1; rejected = false;
@@ -370,38 +370,44 @@ namespace aki_lua87.CommonGestureRemote
         }
         private int Execute(int index)
         {
-            if (index < 0 || index >= actions.Length || index >= labels.Length) return 3;
+            if (index < 0 || index >= actions.Length || index >= labels.Length) return RemoteResult.Invalid;
             int action = actions[index];
-            if (!_ActionAvailable(action)) return 0;
-            if (action == 23 && tabletToSummon != null) return SummonTablet();
-            if ((action == 1 || action == 2) && (playlistTarget == null || !playlistTarget._CanStep())) return playerTarget == null ? 0 : playerTarget._StepNative(action == 1 ? 1 : -1);
+            if (!_ActionAvailable(action)) return RemoteResult.Unavailable;
+            if (action == RemoteActionIds.SummonTablet && tabletToSummon != null) return SummonTablet();
+            if ((action == RemoteActionIds.NextVideo || action == RemoteActionIds.PreviousVideo) && (playlistTarget == null || !playlistTarget._CanStep()))
+                return playerTarget == null ? RemoteResult.Unavailable : playerTarget._StepNative(action == RemoteActionIds.NextVideo ? 1 : -1);
             // This is a local preference for this remote; no player connection or ownership is needed.
-            if (action == 22)
+            if (action == RemoteActionIds.SummonToggle)
             {
                 summonEnabled = !summonEnabled;
                 summonPreferenceChanged = true;
                 if (preferencesRestored) PlayerData.SetBool(SummonPreferenceKey(), summonEnabled);
                 summonDownSince = -1f;
                 summonConsumed = false;
-                return 1;
+                return RemoteResult.Ok;
             }
-            if (action == 15)
+            if (action == RemoteActionIds.CustomEvent)
             {
-                if (customEventTarget == null || index >= customEvents.Length || string.IsNullOrEmpty(customEvents[index])) return 0;
+                if (customEventTarget == null || index >= customEvents.Length || string.IsNullOrEmpty(customEvents[index])) return RemoteResult.Unavailable;
                 customEventTarget.SendCustomEvent(customEvents[index]);
-                return 1;
+                return RemoteResult.Ok;
             }
-            bool sequence = action == 1 || action == 2 || action == 9 || action == 10 || action == 11 || action == 18 || action == 20 || action == 23;
-            bool repeat = action == 16 || action == 19;
+            bool sequence = action == RemoteActionIds.NextVideo || action == RemoteActionIds.PreviousVideo ||
+                action == RemoteActionIds.TogglePlaybackMode || action == RemoteActionIds.NextTab || action == RemoteActionIds.PreviousTab ||
+                action == RemoteActionIds.OrderedPlayback || action == RemoteActionIds.ShufflePlayback || action == RemoteActionIds.SummonTablet;
+            bool repeat = action == RemoteActionIds.RepeatToggle || action == RemoteActionIds.RepeatOne;
             RemoteTarget target = sequence || (repeat && playlistTarget != null && playlistTarget._Ready()) ? playlistTarget : playerTarget;
-            int result = target == null ? 0 : target._Execute(action, volumeStep);
+            int result = target == null ? RemoteResult.Unavailable : target._Execute(action, volumeStep);
             if (playlistTarget != null) playlistTarget._NotifyPlayerStateChanged();
             return result;
         }
         public bool _ActionAvailable(int action)
         {
-            if (action == 1 || action == 2) return (playlistTarget != null && playlistTarget._CanStep()) || (playerTarget != null && playerTarget._CanStep());
-            if (action == 9 || action == 10 || action == 11 || action == 18 || action == 20) return playlistTarget != null && playlistTarget._Ready();
+            if (action == RemoteActionIds.NextVideo || action == RemoteActionIds.PreviousVideo)
+                return (playlistTarget != null && playlistTarget._CanStep()) || (playerTarget != null && playerTarget._CanStep());
+            if (action == RemoteActionIds.TogglePlaybackMode || action == RemoteActionIds.NextTab || action == RemoteActionIds.PreviousTab ||
+                action == RemoteActionIds.OrderedPlayback || action == RemoteActionIds.ShufflePlayback)
+                return playlistTarget != null && playlistTarget._Ready();
             return true;
         }
         public void _RefreshCommandGuide()
@@ -419,14 +425,14 @@ namespace aki_lua87.CommonGestureRemote
         private int SummonTablet()
         {
             var player = Networking.LocalPlayer;
-            if (!Utilities.IsValid(player) || !tabletToSummon.gameObject.activeInHierarchy) return 4;
+            if (!Utilities.IsValid(player) || !tabletToSummon.gameObject.activeInHierarchy) return RemoteResult.NoTarget;
             var pickup = (VRC.SDK3.Components.VRCPickup)tabletToSummon.GetComponent(typeof(VRC.SDK3.Components.VRCPickup));
-            if (pickup != null && pickup.IsHeld) return 2;
+            if (pickup != null && pickup.IsHeld) return RemoteResult.Denied;
             var sync = tabletToSummon.GetComponent<VRC.SDK3.Components.VRCObjectSync>();
             if (sync != null)
             {
                 Networking.SetOwner(player, tabletToSummon.gameObject);
-                if (!Networking.IsOwner(tabletToSummon.gameObject)) return 2;
+                if (!Networking.IsOwner(tabletToSummon.gameObject)) return RemoteResult.Denied;
                 sync.FlagDiscontinuity();
             }
             var body = tabletToSummon.GetComponent<Rigidbody>();
@@ -434,7 +440,7 @@ namespace aki_lua87.CommonGestureRemote
             var head = player.GetTrackingData(VRCPlayerApi.TrackingDataType.Head);
             float scale = Mathf.Clamp(player.GetAvatarEyeHeightAsMeters() / 1.6f, .25f, 3f);
             tabletToSummon.SetPositionAndRotation(head.position + head.rotation * new Vector3(0, -.15f * scale, .65f * scale), head.rotation);
-            return 1;
+            return RemoteResult.Ok;
         }
         private void AddTrail(Vector3 point)
         {

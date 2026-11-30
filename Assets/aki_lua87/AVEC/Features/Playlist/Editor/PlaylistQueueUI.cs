@@ -1,13 +1,17 @@
 using UnityEditor;
 using UnityEditor.Events;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UI;
 using UdonSharpEditor;
+using aki_lua87.AVEC.Editor;
 
 namespace aki_lua87.CommonVideoPlaylist.Editor
 {
     public static class PlaylistQueueUI
     {
+        const float FooterInset = 8f;
+
         // Fit wrapped titles inside their existing authored row bounds.
         public static int RefreshQueueTitleClipping(PlaylistView view)
         {
@@ -157,7 +161,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             var next = panel.Find("Skip queued playback") as RectTransform;
             if (add == null || next == null) return;
 
-            const float inset = 8f;
+            const float inset = FooterInset;
             float nextWidth = next.rect.width;
             float nextHeight = next.rect.height;
             float addHeight = add.rect.height;
@@ -182,6 +186,61 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             SetQueueBounds(empty, Vector2.zero, Vector2.one, new Vector2(16f, controlHeight), new Vector2(-16f, -10f));
             CenterQueueEmptyItem(empty.Find("Icon") as RectTransform, 36f);
             CenterQueueEmptyItem(empty.Find("Title") as RectTransform, -8f);
+        }
+
+        internal static bool RepairWideQueueFooter(PlaylistView view)
+        {
+            if (view == null || view.listPickerPanel != null || view.queuePanel == null) return false;
+            var panel = view.queuePanel.transform as RectTransform;
+            if (panel == null) return false;
+            var add = panel.Find("Add video") as RectTransform;
+            var next = panel.Find("Skip queued playback") as RectTransform;
+            if (add == null || next == null) return false;
+
+            // These anchors identify the wide footer. Old overrides can still supply
+            // widths and positions authored against the previous top-left anchors.
+            if (add.anchorMax.x <= add.anchorMin.x || next.anchorMin.x != 1f || next.anchorMax.x != 1f)
+                return false;
+
+            float panelWidth = panel.rect.width;
+            float nextWidth = next.rect.width;
+            if (nextWidth <= 0f || panelWidth <= nextWidth + 3f * FooterInset) return false;
+
+            float nextLeft = panelWidth + next.offsetMin.x;
+            bool moveNext = nextLeft < 0f || next.offsetMax.x > 0f;
+            if (moveNext) nextLeft = panelWidth - FooterInset - nextWidth;
+
+            float addLeft = panelWidth * add.anchorMin.x + add.offsetMin.x;
+            float addRight = panelWidth * add.anchorMax.x + add.offsetMax.x;
+            bool resizeAdd = addLeft < 0f || addRight > panelWidth || addRight <= addLeft
+                || (moveNext && addRight > nextLeft);
+            if (resizeAdd && nextLeft <= 2f * FooterInset) return false;
+
+            if (moveNext) SetFooterHorizontalBounds(next, panelWidth, nextLeft, nextWidth);
+            if (resizeAdd)
+            {
+                float availableRight = nextLeft - FooterInset;
+                if (addLeft < 0f || addLeft >= availableRight) addLeft = FooterInset;
+                SetFooterHorizontalBounds(add, panelWidth, addLeft, availableRight - addLeft);
+            }
+            return moveNext || resizeAdd;
+        }
+
+        static void SetFooterHorizontalBounds(RectTransform rect, float parentWidth, float left, float width)
+        {
+            PlaylistUndo.RecordObject(rect, "Fit playlist queue footer inside panel");
+            rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+            var position = rect.anchoredPosition;
+            float anchor = Mathf.Lerp(rect.anchorMin.x, rect.anchorMax.x, rect.pivot.x);
+            position.x = left + width * rect.pivot.x - parentWidth * anchor;
+            rect.anchoredPosition = position;
+            PlaylistConnections.Save(rect);
+        }
+
+        internal static void RepairQueueFooter(PlaylistSetup setup)
+        {
+            if (RepairWideQueueFooter(setup.view))
+                Debug.Log("[CVP] " + setup.name + ": 再生キューのボタンのはみ出しを修正しました。", setup);
         }
 
         static void CenterQueueEmptyItem(RectTransform rect, float top)
@@ -375,32 +434,6 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             PlaylistConnections.Save(view);
         }
 
-        // Only migrate the detail controls requested here; preserve authored panel bounds and styling.
-        public static void CompactDetailsLayout(PlaylistView view)
-        {
-            if (view.detailTitle == null || view.detailUrlInput == null || view.historyUrlPanel == null) return;
-            var title = view.detailTitle.rectTransform;
-            Undo.RecordObject(title, "Compact video detail title");
-            title.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 48);
-            PlaylistConnections.Save(title);
-            var input = view.detailUrlInput.GetComponent<RectTransform>();
-            Undo.RecordObject(input, "Compact video detail URL");
-            input.anchoredPosition = new Vector2(input.anchoredPosition.x, title.anchoredPosition.y - 56);
-            input.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 34);
-            PlaylistConnections.Save(input);
-            Undo.RecordObject(view.detailUrlInput, "Single line detail URL");
-            view.detailUrlInput.lineType = InputField.LineType.SingleLine;
-            PlaylistConnections.Save(view.detailUrlInput);
-            foreach (string name in new[] { "Play video", "Queue video", "Close URL" })
-            {
-                var node = view.historyUrlPanel.transform.Find(name) as RectTransform;
-                if (node == null) continue;
-                Undo.RecordObject(node, "Compact video detail actions");
-                node.anchoredPosition = new Vector2(node.anchoredPosition.x, input.anchoredPosition.y - (name == "Close URL" ? 100 : 50));
-                PlaylistConnections.Save(node);
-            }
-            PlaceDetailFooter(view);
-        }
 
         public static void EnsureLoadingIcon(PlaylistView view)
         {
@@ -554,7 +587,7 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
                 hint.rectTransform.offsetMin = new Vector2(8, 2); hint.rectTransform.offsetMax = new Vector2(-8, -2);
                 var input = inputRect.gameObject.AddComponent<VRC.SDK3.Components.VRCUrlInputField>();
                 input.textComponent = value; input.placeholder = hint; input.targetGraphic = inputRect.GetComponent<Image>();
-                input.characterLimit = 2048; input.AllowSendingOnEndEdit = false;
+                input.characterLimit = PlaylistLimits.MaxUrlLength; input.AllowSendingOnEndEdit = false;
                 Button(form, "Submit URL", "追加", view, "_SubmitQueueUrl", width - 198, 86, 76, 30, view.normalColor);
                 Button(form, "Cancel URL", "閉じる", view, "_CloseQueueAdd", width - 110, 86, 76, 30, view.normalColor);
                 view.queueUrlInput = input; view.queueAddPanel = form.gameObject;
@@ -589,6 +622,37 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             text.font = view.heading != null ? view.heading.font : AssetDatabase.LoadAssetAtPath<Font>(aki_lua87.AVEC.Editor.PackageLayout.Core + "/Fonts/ZenMaruGothic-Regular.ttf");
             text.color = view.iconColor; text.alignment = TextAnchor.MiddleLeft; text.raycastTarget = false;
             return text;
+        }
+    }
+
+    sealed class PlaylistQueuePrefabPostprocessor : AssetPostprocessor
+    {
+        static void OnPostprocessAllAssets(string[] importedAssets, string[] deletedAssets,
+            string[] movedAssets, string[] movedFromAssetPaths, bool didDomainReload)
+        {
+            foreach (var path in importedAssets)
+            {
+                if (path != PackageLayout.Prefabs + "/AVEC-VideoPlaylist.prefab"
+                    && path != PackageLayout.Prefabs + "/AVEC-VideoPlaylistTablet.prefab"
+                    && path != PackageLayout.Extensions + "/RTabPlaylist/Prefabs/AVEC-RTabPlaylist.prefab")
+                    continue;
+
+                EditorApplication.delayCall -= RepairLoadedScenes;
+                EditorApplication.delayCall += RepairLoadedScenes;
+                return;
+            }
+        }
+
+        static void RepairLoadedScenes()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            foreach (var setup in Object.FindObjectsOfType<PlaylistSetup>(true))
+            {
+                var scene = setup.gameObject.scene;
+                if (scene.isLoaded && !EditorSceneManager.IsPreviewScene(scene)
+                    && PrefabStageUtility.GetPrefabStage(setup.gameObject) == null)
+                    PlaylistQueueUI.RepairQueueFooter(setup);
+            }
         }
     }
 }

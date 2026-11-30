@@ -61,8 +61,6 @@ namespace aki_lua87.CommonVideoPlaylist.Editor
             }
             return data;
         }
-        public static bool IsDefault(PlaylistData data) => data != null && AssetDatabase.GetAssetPath(data) == DefaultPath;
-        public static int LoadedUsers(PlaylistData data) => data == null ? 0 : Resources.FindObjectsOfTypeAll<PlaylistSetup>().Count(s => !EditorUtility.IsPersistent(s) && s.gameObject.scene.IsValid() && s.gameObject.scene.isLoaded && s.data == data);
 
         public static PlaylistData CreateFor(PlaylistSetup setup, string path)
         {

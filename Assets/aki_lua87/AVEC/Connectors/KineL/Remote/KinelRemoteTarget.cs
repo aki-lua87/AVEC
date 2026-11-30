@@ -8,7 +8,7 @@ using Kinel.VideoPlayer.Udon.Module;
 
 namespace aki_lua87.CommonGestureRemote
 {
-    [UdonBehaviourSyncMode(BehaviourSyncMode.NoVariableSync)]
+    [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class KinelRemoteTarget : RemoteTarget
     {
         public KinelVideoPlayer player;
@@ -17,19 +17,24 @@ namespace aki_lua87.CommonGestureRemote
         public override bool _CanStep() { return nativePlaylist != null && nativeVideoCount > 0; }
         public override int _StepNative(int direction)
         {
-            if (NetworkCalling.InNetworkCall || !_Ready() || !_CanStep()) return 4;
-            if (player.IsLock && !Networking.IsMaster) return 2;
-            if (!Utilities.IsValid(Networking.LocalPlayer)) return 0;
+            if (NetworkCalling.InNetworkCall || !_Ready() || !_CanStep()) return RemoteResult.NoTarget;
+            if (player.IsLock && !Networking.IsMaster) return RemoteResult.Denied;
+            if (!Utilities.IsValid(Networking.LocalPlayer)) return RemoteResult.Unavailable;
             int index = nativePlaylist.NowPlayingFlag ? nativePlaylist.NowPlaylingItemIndex : -1;
             int next = index < 0 ? (direction < 0 ? nativeVideoCount - 1 : 0) : (index + (direction < 0 ? -1 : 1) + nativeVideoCount) % nativeVideoCount;
-            nativePlaylist.PlayVideo(next); return 1;
+            nativePlaylist.PlayVideo(next); return RemoteResult.Ok;
         }
         // KineL's own volume UI writes AudioSource.volume with UnityEvents.
         public AudioSource[] audioSources = new AudioSource[0];
         public Slider[] volumeSliders = new Slider[0];
         public AudioModule[] muteModules = new AudioModule[0];
         public override bool _Ready() { return player != null && player.gameObject.activeInHierarchy && player.GetVideoPlayerController() != null && audioSources.Length > 0; }
-        public override float _GetVolume() { return audioSources.Length > 0 && audioSources[0] != null ? audioSources[0].volume : 0f; }
+        public override float _GetVolume()
+        {
+            // First assigned source; -1 when none is available.
+            for (int i = 0; i < audioSources.Length; i++) if (audioSources[i] != null) return audioSources[i].volume;
+            return -1f;
+        }
         public override void _SetVolume(float value)
         {
             if (NetworkCalling.InNetworkCall || player == null) return;
@@ -52,25 +57,25 @@ namespace aki_lua87.CommonGestureRemote
         }
         public override int _Playback(int action)
         {
-            if (NetworkCalling.InNetworkCall || !_Ready() || !Utilities.IsValid(Networking.LocalPlayer)) return 0;
-            if (action == 21) action = player.IsPause ? 13 : 12;
-            if (action != 8 && action != 12 && action != 13 && action != 16 && action != 17 && action != 19) return 5;
-            if ((action == 12 || action == 13 || action == 17) && !player.IsPlaying && !player.IsPause) return 4;
-            if (action == 17) {
+            if (NetworkCalling.InNetworkCall || !_Ready() || !Utilities.IsValid(Networking.LocalPlayer)) return RemoteResult.Unavailable;
+            if (action == RemoteActionIds.PlaybackToggle) action = player.IsPause ? RemoteActionIds.Resume : RemoteActionIds.Pause;
+            if (action != RemoteActionIds.StopPlayback && action != RemoteActionIds.Pause && action != RemoteActionIds.Resume && action != RemoteActionIds.RepeatToggle && action != RemoteActionIds.Restart && action != RemoteActionIds.RepeatOne) return RemoteResult.Unsupported;
+            if ((action == RemoteActionIds.Pause || action == RemoteActionIds.Resume || action == RemoteActionIds.Restart) && !player.IsPlaying && !player.IsPause) return RemoteResult.NoTarget;
+            if (action == RemoteActionIds.Restart) {
                 float duration = player.GetVideoPlayerController().GetCurrentVideoPlayer().GetDuration();
-                if (duration <= 0 || float.IsInfinity(duration) || float.IsNaN(duration)) return 4;
+                if (duration <= 0 || float.IsInfinity(duration) || float.IsNaN(duration)) return RemoteResult.NoTarget;
             }
-            if (player.IsLock && !Networking.IsMaster) return 2;
+            if (player.IsLock && !Networking.IsMaster) return RemoteResult.Denied;
             // KineL.Play resets the clock when called during playback.
-            if ((action == 13 && player.IsPlaying) || (action == 12 && player.IsPause)) return 1;
+            if ((action == RemoteActionIds.Resume && player.IsPlaying) || (action == RemoteActionIds.Pause && player.IsPause)) return RemoteResult.Ok;
             player.TakeOwnership();
-            if (!Networking.IsOwner(player.gameObject)) return 2;
-            if (action == 16 || action == 19) { player.Loop = action == 19 || !player.Loop; player.RequestSerialization(); }
-            else if (action == 17) { player.SetVideoTime(0f); player.Play(); }
-            else if (action == 8) player.ResetGlobal();
-            else if (action == 12) player.Pause();
+            if (!Networking.IsOwner(player.gameObject)) return RemoteResult.Denied;
+            if (action == RemoteActionIds.RepeatToggle || action == RemoteActionIds.RepeatOne) { player.Loop = action == RemoteActionIds.RepeatOne || !player.Loop; player.RequestSerialization(); }
+            else if (action == RemoteActionIds.Restart) { player.SetVideoTime(0f); player.Play(); }
+            else if (action == RemoteActionIds.StopPlayback) player.ResetGlobal();
+            else if (action == RemoteActionIds.Pause) player.Pause();
             else player.Play();
-            return 1;
+            return RemoteResult.Ok;
         }
     }
 }

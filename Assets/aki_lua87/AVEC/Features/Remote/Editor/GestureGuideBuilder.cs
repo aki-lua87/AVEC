@@ -10,31 +10,6 @@ namespace aki_lua87.CommonGestureRemote.Editor
     public static class GestureGuideBuilder
     {
         public const string PrefabPath = aki_lua87.AVEC.Editor.PackageLayout.Prefabs + "/AVEC-GestureGuide.prefab";
-        public static string Description(RemoteAction action)
-        {
-            switch (action) {
-                case RemoteAction.NextVideo: return "次の動画へ（Playlist連携）";
-                case RemoteAction.PreviousVideo: return "前の動画へ（Playlist連携）";
-                case RemoteAction.VolumeUp: return "自分の音量を上げる";
-                case RemoteAction.VolumeDown: return "自分の音量を下げる";
-                case RemoteAction.MuteToggle: return "自分の音声をミュート／解除";
-                case RemoteAction.Pause: return "現在の動画を一時停止";
-                case RemoteAction.Resume: return "一時停止した動画を再生";
-                case RemoteAction.PlaybackToggle: return "再生中は一時停止、一時停止中は再開";
-                case RemoteAction.SummonToggle: return "自分のリモコン呼び出しをON/OFF";
-                case RemoteAction.Restart: return "現在の動画を0秒から再生（配信を除く）";
-                case RemoteAction.StopPlayback: return "動画の再生を停止";
-                case RemoteAction.OrderedPlayback: return "順送りに設定（Playlist連携）";
-                case RemoteAction.RepeatOne: return "現在の1動画を繰り返す";
-                case RemoteAction.ShufflePlayback: return "シャッフルに設定（Playlist連携）";
-                case RemoteAction.NextTab: return "次のPlaylistタブへ";
-                case RemoteAction.PreviousTab: return "前のPlaylistタブへ";
-                case RemoteAction.TogglePlaybackMode: return "再生モードを切り替える（従来互換）";
-                case RemoteAction.RepeatToggle: return "1動画リピートを切り替える（従来互換）";
-                case RemoteAction.CustomEvent: return "設定したカスタムイベントを実行";
-                default: return "未設定";
-            }
-        }
         public static string BuildText(GestureData data, GestureRemote remote = null)
         {
             string error = RemoteBaker.ValidateData(data);
