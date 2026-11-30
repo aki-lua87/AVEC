@@ -3,13 +3,19 @@ using UnityEngine;
 
 namespace aki_lua87.CommonGestureRemote
 {
+    // Values come from RemoteActionIds, which the Udon runtime uses; they are persisted in assets.
     public enum RemoteAction
     {
-        NextVideo = 1, PreviousVideo = 2, VolumeUp = 3, VolumeDown = 4,
-        StopPlayback = 8, TogglePlaybackMode = 9, NextTab = 10, PreviousTab = 11,
-        Pause = 12, Resume = 13, MuteToggle = 14, CustomEvent = 15, RepeatToggle = 16,
-        Restart = 17, OrderedPlayback = 18, RepeatOne = 19, ShufflePlayback = 20,
-        PlaybackToggle = 21, SummonToggle = 22, SummonTablet = 23
+        NextVideo = RemoteActionIds.NextVideo, PreviousVideo = RemoteActionIds.PreviousVideo,
+        VolumeUp = RemoteActionIds.VolumeUp, VolumeDown = RemoteActionIds.VolumeDown,
+        StopPlayback = RemoteActionIds.StopPlayback, TogglePlaybackMode = RemoteActionIds.TogglePlaybackMode,
+        NextTab = RemoteActionIds.NextTab, PreviousTab = RemoteActionIds.PreviousTab,
+        Pause = RemoteActionIds.Pause, Resume = RemoteActionIds.Resume,
+        MuteToggle = RemoteActionIds.MuteToggle, CustomEvent = RemoteActionIds.CustomEvent,
+        RepeatToggle = RemoteActionIds.RepeatToggle, Restart = RemoteActionIds.Restart,
+        OrderedPlayback = RemoteActionIds.OrderedPlayback, RepeatOne = RemoteActionIds.RepeatOne,
+        ShufflePlayback = RemoteActionIds.ShufflePlayback, PlaybackToggle = RemoteActionIds.PlaybackToggle,
+        SummonToggle = RemoteActionIds.SummonToggle, SummonTablet = RemoteActionIds.SummonTablet
     }
     [Serializable]
     public class GestureBinding

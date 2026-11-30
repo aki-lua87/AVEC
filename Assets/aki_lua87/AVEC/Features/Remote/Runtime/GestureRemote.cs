@@ -181,9 +181,9 @@ namespace aki_lua87.CommonGestureRemote
                 result == 2 ? "操作権限がありません" : result == 3 ? "設定・URLを確認してください" :
                 result == 4 ? "対象の動画がありません" : result == 5 ? "接続・画面設定を確認してください" :
                 result == 6 ? "自分のプレイヤーがOFFです" : result == 7 ? "読み込み待機中です" : "接続先が無効です";
-            if (result == 1 && actions[selected] == 22) message = summonEnabled ? "呼び出し：ON" : "呼び出し：OFF";
-            if (actions[selected] == 23 && result == 4) message = "タブレットが設置されていません";
-            if (actions[selected] == 23 && result == 2) message = "タブレットは使用中です";
+            if (result == 1 && actions[selected] == RemoteActionIds.SummonToggle) message = summonEnabled ? "呼び出し：ON" : "呼び出し：OFF";
+            if (actions[selected] == RemoteActionIds.SummonTablet && result == 4) message = "タブレットが設置されていません";
+            if (actions[selected] == RemoteActionIds.SummonTablet && result == 2) message = "タブレットは使用中です";
             Show(message, result == 1 ? matchedColor : new Color(1f, .55f, .3f));
             hideAt = Time.time + 1.8f;
         }
@@ -373,10 +373,11 @@ namespace aki_lua87.CommonGestureRemote
             if (index < 0 || index >= actions.Length || index >= labels.Length) return 3;
             int action = actions[index];
             if (!_ActionAvailable(action)) return 0;
-            if (action == 23 && tabletToSummon != null) return SummonTablet();
-            if ((action == 1 || action == 2) && (playlistTarget == null || !playlistTarget._CanStep())) return playerTarget == null ? 0 : playerTarget._StepNative(action == 1 ? 1 : -1);
+            if (action == RemoteActionIds.SummonTablet && tabletToSummon != null) return SummonTablet();
+            if ((action == RemoteActionIds.NextVideo || action == RemoteActionIds.PreviousVideo) && (playlistTarget == null || !playlistTarget._CanStep()))
+                return playerTarget == null ? 0 : playerTarget._StepNative(action == RemoteActionIds.NextVideo ? 1 : -1);
             // This is a local preference for this remote; no player connection or ownership is needed.
-            if (action == 22)
+            if (action == RemoteActionIds.SummonToggle)
             {
                 summonEnabled = !summonEnabled;
                 summonPreferenceChanged = true;
@@ -385,14 +386,16 @@ namespace aki_lua87.CommonGestureRemote
                 summonConsumed = false;
                 return 1;
             }
-            if (action == 15)
+            if (action == RemoteActionIds.CustomEvent)
             {
                 if (customEventTarget == null || index >= customEvents.Length || string.IsNullOrEmpty(customEvents[index])) return 0;
                 customEventTarget.SendCustomEvent(customEvents[index]);
                 return 1;
             }
-            bool sequence = action == 1 || action == 2 || action == 9 || action == 10 || action == 11 || action == 18 || action == 20 || action == 23;
-            bool repeat = action == 16 || action == 19;
+            bool sequence = action == RemoteActionIds.NextVideo || action == RemoteActionIds.PreviousVideo ||
+                action == RemoteActionIds.TogglePlaybackMode || action == RemoteActionIds.NextTab || action == RemoteActionIds.PreviousTab ||
+                action == RemoteActionIds.OrderedPlayback || action == RemoteActionIds.ShufflePlayback || action == RemoteActionIds.SummonTablet;
+            bool repeat = action == RemoteActionIds.RepeatToggle || action == RemoteActionIds.RepeatOne;
             RemoteTarget target = sequence || (repeat && playlistTarget != null && playlistTarget._Ready()) ? playlistTarget : playerTarget;
             int result = target == null ? 0 : target._Execute(action, volumeStep);
             if (playlistTarget != null) playlistTarget._NotifyPlayerStateChanged();
@@ -400,8 +403,11 @@ namespace aki_lua87.CommonGestureRemote
         }
         public bool _ActionAvailable(int action)
         {
-            if (action == 1 || action == 2) return (playlistTarget != null && playlistTarget._CanStep()) || (playerTarget != null && playerTarget._CanStep());
-            if (action == 9 || action == 10 || action == 11 || action == 18 || action == 20) return playlistTarget != null && playlistTarget._Ready();
+            if (action == RemoteActionIds.NextVideo || action == RemoteActionIds.PreviousVideo)
+                return (playlistTarget != null && playlistTarget._CanStep()) || (playerTarget != null && playerTarget._CanStep());
+            if (action == RemoteActionIds.TogglePlaybackMode || action == RemoteActionIds.NextTab || action == RemoteActionIds.PreviousTab ||
+                action == RemoteActionIds.OrderedPlayback || action == RemoteActionIds.ShufflePlayback)
+                return playlistTarget != null && playlistTarget._Ready();
             return true;
         }
         public void _RefreshCommandGuide()

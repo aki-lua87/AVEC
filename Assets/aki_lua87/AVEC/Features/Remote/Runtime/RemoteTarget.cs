@@ -24,10 +24,10 @@ namespace aki_lua87.CommonGestureRemote
         public virtual int _Execute(int action, float amount)
         {
             if (NetworkCalling.InNetworkCall || !_Ready()) return 0;
-            if (action == 3 || action == 4 || action == 14)
+            if (action == RemoteActionIds.VolumeUp || action == RemoteActionIds.VolumeDown || action == RemoteActionIds.MuteToggle)
             {
-                if (action == 14) _SetMute(!_GetMute());
-                else _SetVolume(Mathf.Clamp01(_GetVolume() + (action == 3 ? amount : -amount)));
+                if (action == RemoteActionIds.MuteToggle) _SetMute(!_GetMute());
+                else _SetVolume(Mathf.Clamp01(_GetVolume() + (action == RemoteActionIds.VolumeUp ? amount : -amount)));
                 return 1;
             }
             return _Playback(action);
