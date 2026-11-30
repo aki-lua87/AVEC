@@ -50381,6 +50381,9 @@ MonoBehaviour:
   titleSourceUrls: []
   dynamicTitleIndices: 
   videoLabels: []
+  videoPoolRows: []
+  videoPoolLabels: []
+  videoPoolButtons: []
   extensions: []
 --- !u!114 &7826021518591430711
 MonoBehaviour:
@@ -68314,7 +68317,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: v1.1.2
+  m_Text: v1.2.0
 --- !u!1 &8784323315586941898
 GameObject:
   m_ObjectHideFlags: 0
