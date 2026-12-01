@@ -133,7 +133,46 @@ namespace aki_lua87.CommonAssets.Editor
             var indices=CommonAssetsReleaseValidation.Selection(selected);
             string license = BuildLicense(indices);
             string destination=Path.GetFullPath(Path.Combine(output,version));Directory.CreateDirectory(destination);
-            using (var stamp = new aki_lua87.CommonVideoPlaylist.Editor.PlaylistReleaseVersion.ExportStamp(indices.SelectMany(CollectPaths), version))
+            bool developmentBuild = version.EndsWith("dev", StringComparison.Ordinal);
+            var pathsToStamp = indices.SelectMany(CollectPaths).Distinct().ToArray();
+            var originals = developmentBuild
+                ? pathsToStamp.Where(path => path.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase)).ToDictionary(path => path, File.ReadAllBytes)
+                : null;
+            try
+            {
+                ExportPackages(version, destination, indices, pathsToStamp, license, developmentBuild, selected);
+            }
+            finally
+            {
+                if (originals != null)
+                {
+                    // Restore the serialized prefab, including the absence of nested instance overrides.
+                    AssetDatabase.StartAssetEditing();
+                    try
+                    {
+                        foreach (var entry in originals)
+                        {
+                            if (entry.Value.SequenceEqual(File.ReadAllBytes(entry.Key))) continue;
+                            File.WriteAllBytes(entry.Key, entry.Value);
+                            AssetDatabase.ImportAsset(entry.Key, ImportAssetOptions.ForceUpdate);
+                        }
+                    }
+                    finally { AssetDatabase.StopAssetEditing(); }
+                }
+            }
+            if (developmentBuild) CommonAssetsReleasePreparation.RecordPrepared(selected);
+            else
+            {
+                int updated = aki_lua87.CommonVideoPlaylist.Editor.PlaylistReleaseVersion.UpdateLoadedDevelopmentScene(version);
+                if (updated > 0) Debug.Log("[AVEC Release] 開発シーンのバージョン表示を更新しました。シーンを保存してください。");
+            }
+            Debug.Log("Release created: " + Path.Combine(destination, "AVEC-" + version + ".zip"));
+            EditorUtility.RevealInFinder(destination);
+        }
+
+        static void ExportPackages(string version, string destination, int[] indices, string[] pathsToStamp, string license, bool developmentBuild, bool[] selected)
+        {
+            using (var stamp = new aki_lua87.CommonVideoPlaylist.Editor.PlaylistReleaseVersion.ExportStamp(pathsToStamp, version))
             {
             var entries=new System.Collections.Generic.List<Entry>();
             foreach(int i in indices)
@@ -163,11 +202,8 @@ namespace aki_lua87.CommonAssets.Editor
                         writer.Write(license);
                 }
             });
-            CommonAssetsReleasePreparation.RecordPrepared(selected);
+            if (!developmentBuild) CommonAssetsReleasePreparation.RecordPrepared(selected);
             stamp.Commit();
-            int updated = aki_lua87.CommonVideoPlaylist.Editor.PlaylistReleaseVersion.UpdateLoadedDevelopmentScene(version);
-            if (updated > 0) Debug.Log("[AVEC Release] 開発シーンのバージョン表示を更新しました。シーンを保存してください。");
-            Debug.Log("Release created: "+zip);EditorUtility.RevealInFinder(destination);
             }
         }
         static string Hash(string path) { using(var sha=SHA256.Create())using(var file=File.OpenRead(path))return BitConverter.ToString(sha.ComputeHash(file)).Replace("-","").ToLowerInvariant(); }
