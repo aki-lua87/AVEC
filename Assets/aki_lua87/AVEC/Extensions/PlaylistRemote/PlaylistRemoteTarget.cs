@@ -24,6 +24,13 @@ namespace aki_lua87.CommonGestureRemote
                 return view.adapter._StepVideo(view, action == RemoteActionIds.NextVideo ? 1 : -1);
             if (action == RemoteActionIds.TogglePlaybackMode) return view.adapter._TogglePlaybackMode(view, view._SelectedTab());
             if (action == RemoteActionIds.RepeatToggle) return view.adapter._ToggleRepeat();
+            if (action == RemoteActionIds.ToggleRepeatOne)
+                return view.adapter._SetPlaybackMode(view, view.adapter._IsRepeatMode() ? 0 : 2);
+            if (action == RemoteActionIds.ToggleShuffle)
+            {
+                bool shuffling = !view.adapter._IsRepeatMode() && view.adapter._IsRandomMode(view, view._SelectedTab());
+                return view.adapter._SetPlaybackMode(view, shuffling ? 0 : 1);
+            }
             if (action == RemoteActionIds.OrderedPlayback || action == RemoteActionIds.RepeatOne || action == RemoteActionIds.ShufflePlayback)
                 return view.adapter._SetPlaybackMode(view, action == RemoteActionIds.OrderedPlayback ? 0 : action == RemoteActionIds.ShufflePlayback ? 1 : 2);
             if (action == RemoteActionIds.NextTab || action == RemoteActionIds.PreviousTab)

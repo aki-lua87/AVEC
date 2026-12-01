@@ -25,5 +25,7 @@ namespace aki_lua87.CommonGestureRemote
         public const int PlaybackToggle = 21;
         public const int SummonToggle = 22;
         public const int SummonTablet = 23;
+        public const int ToggleShuffle = 24;
+        public const int ToggleRepeatOne = 25;
     }
 }

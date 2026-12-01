@@ -52,6 +52,7 @@ namespace aki_lua87.CommonVideoPlaylist
         public GameObject detailRemoveButton;
         public RectTransform detailBackButton;
         private bool detailFromUserList;
+        private GameObject listBehindDetails;
         public Text descriptionLabel;
         [HideInInspector] public RectTransform videoListBackdrop;
         [HideInInspector] public RectTransform videoListHeader;
@@ -557,6 +558,17 @@ namespace aki_lua87.CommonVideoPlaylist
             if (modernPresentation) LayoutModernDetails();
             detailUrlInput.text = string.IsNullOrEmpty(displayUrl) ? url.Get() : displayUrl;
             if (detailQueueButton != null) detailQueueButton.SetActive(enableQueue);
+            if (!historyUrlPanel.activeSelf)
+            {
+                var sourceList = fromUserList ? userPanel : historyPanel;
+                if (index >= 0) sourceList = videoScroll != null ? videoScroll.gameObject : null;
+                if (sourceList != null && sourceList.activeSelf &&
+                    sourceList != historyUrlPanel && !historyUrlPanel.transform.IsChildOf(sourceList.transform))
+                {
+                    listBehindDetails = sourceList;
+                    sourceList.SetActive(false);
+                }
+            }
             historyUrlPanel.transform.SetAsLastSibling();
             historyUrlPanel.SetActive(true);
             if (modernPresentation && detailContent != null)
@@ -651,6 +663,12 @@ namespace aki_lua87.CommonVideoPlaylist
             detailFromUserList = false; RefreshDetailUserAction();
             if (detailUrlInput != null) detailUrlInput.DeactivateInputField();
             if (historyUrlPanel != null && historyUrlPanel.activeSelf) historyUrlPanel.SetActive(false);
+            if (listBehindDetails != null)
+            {
+                var sourceList = listBehindDetails;
+                listBehindDetails = null;
+                sourceList.SetActive(true);
+            }
         }
         public void _RefreshTabInfo()
         {
@@ -673,7 +691,8 @@ namespace aki_lua87.CommonVideoPlaylist
                 descriptionLabel.text = string.IsNullOrEmpty(description) ? "" : description.Replace("\r", " ").Replace("\n", " ");
             if (videoListBackdrop != null && listPickerPanel == null)
             {
-                bool showVideoList = selectedTab >= 0 && videoScroll != null && videoScroll.gameObject.activeSelf;
+                bool showVideoList = selectedTab >= 0 && videoScroll != null &&
+                    (videoScroll.gameObject.activeSelf || listBehindDetails == videoScroll.gameObject);
                 videoListBackdrop.gameObject.SetActive(showVideoList);
                 bool showSpecialHeader = videoListHeader != null &&
                     ((selectedTab == -1 && enableQueue && queuePanel != null) ||
