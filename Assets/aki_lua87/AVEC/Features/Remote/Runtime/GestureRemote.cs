@@ -394,9 +394,11 @@ namespace aki_lua87.CommonGestureRemote
             }
             bool sequence = action == RemoteActionIds.NextVideo || action == RemoteActionIds.PreviousVideo ||
                 action == RemoteActionIds.TogglePlaybackMode || action == RemoteActionIds.NextTab || action == RemoteActionIds.PreviousTab ||
-                action == RemoteActionIds.OrderedPlayback || action == RemoteActionIds.ShufflePlayback || action == RemoteActionIds.SummonTablet;
-            bool repeat = action == RemoteActionIds.RepeatToggle || action == RemoteActionIds.RepeatOne;
+                action == RemoteActionIds.OrderedPlayback || action == RemoteActionIds.ShufflePlayback || action == RemoteActionIds.ToggleShuffle ||
+                action == RemoteActionIds.SummonTablet;
+            bool repeat = action == RemoteActionIds.RepeatToggle || action == RemoteActionIds.RepeatOne || action == RemoteActionIds.ToggleRepeatOne;
             RemoteTarget target = sequence || (repeat && playlistTarget != null && playlistTarget._Ready()) ? playlistTarget : playerTarget;
+            if (action == RemoteActionIds.ToggleRepeatOne && target == playerTarget) action = RemoteActionIds.RepeatToggle;
             int result = target == null ? RemoteResult.Unavailable : target._Execute(action, volumeStep);
             if (playlistTarget != null) playlistTarget._NotifyPlayerStateChanged();
             return result;
@@ -406,7 +408,7 @@ namespace aki_lua87.CommonGestureRemote
             if (action == RemoteActionIds.NextVideo || action == RemoteActionIds.PreviousVideo)
                 return (playlistTarget != null && playlistTarget._CanStep()) || (playerTarget != null && playerTarget._CanStep());
             if (action == RemoteActionIds.TogglePlaybackMode || action == RemoteActionIds.NextTab || action == RemoteActionIds.PreviousTab ||
-                action == RemoteActionIds.OrderedPlayback || action == RemoteActionIds.ShufflePlayback)
+                action == RemoteActionIds.OrderedPlayback || action == RemoteActionIds.ShufflePlayback || action == RemoteActionIds.ToggleShuffle)
                 return playlistTarget != null && playlistTarget._Ready();
             return true;
         }

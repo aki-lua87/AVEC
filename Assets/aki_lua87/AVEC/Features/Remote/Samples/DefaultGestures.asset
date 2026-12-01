@@ -38,16 +38,12 @@ MonoBehaviour:
     action: 21
     customEvent: 
   - gesture: "\u2190\u2193\u2191"
-    label: "1\u52D5\u753B\u30EA\u30D4\u30FC\u30C8\u306B\u8A2D\u5B9A"
-    action: 19
-    customEvent: 
-  - gesture: "\u2190\u2193\u2192"
-    label: "\u9806\u9001\u308A\u518D\u751F\u306B\u8A2D\u5B9A"
-    action: 18
+    label: "1\u52D5\u753B\u30EA\u30D4\u30FC\u30C8\uFF0F\u9806\u9001\u308A\u518D\u751F"
+    action: 25
     customEvent: 
   - gesture: "\u2190\u2193\u2190"
-    label: "\u30B7\u30E3\u30C3\u30D5\u30EB\u518D\u751F\u306B\u8A2D\u5B9A"
-    action: 20
+    label: "\u30B7\u30E3\u30C3\u30D5\u30EB\uFF0F\u9806\u9001\u308A\u518D\u751F"
+    action: 24
     customEvent: 
   - gesture: "\u2191\u2190\u2193"
     label: "\u73FE\u5728\u306E\u52D5\u753B\u3092\u521D\u3081\u304B\u3089\u518D\u751F"

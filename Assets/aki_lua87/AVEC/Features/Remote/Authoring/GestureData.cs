@@ -15,7 +15,8 @@ namespace aki_lua87.CommonGestureRemote
         RepeatToggle = RemoteActionIds.RepeatToggle, Restart = RemoteActionIds.Restart,
         OrderedPlayback = RemoteActionIds.OrderedPlayback, RepeatOne = RemoteActionIds.RepeatOne,
         ShufflePlayback = RemoteActionIds.ShufflePlayback, PlaybackToggle = RemoteActionIds.PlaybackToggle,
-        SummonToggle = RemoteActionIds.SummonToggle, SummonTablet = RemoteActionIds.SummonTablet
+        SummonToggle = RemoteActionIds.SummonToggle, SummonTablet = RemoteActionIds.SummonTablet,
+        ToggleShuffle = RemoteActionIds.ToggleShuffle, ToggleRepeatOne = RemoteActionIds.ToggleRepeatOne
     }
     [Serializable]
     public class GestureBinding
@@ -35,9 +36,8 @@ namespace aki_lua87.CommonGestureRemote
             new GestureBinding { gesture = "→↓", label = "音量を下げる", action = RemoteAction.VolumeDown },
             new GestureBinding { gesture = "↓↑", label = "ミュート／解除", action = RemoteAction.MuteToggle },
             new GestureBinding { gesture = "↑↓", label = "一時停止／再生・再開", action = RemoteAction.PlaybackToggle },
-            new GestureBinding { gesture = "←↓↑", label = "1動画リピートに設定", action = RemoteAction.RepeatOne },
-            new GestureBinding { gesture = "←↓→", label = "順送り再生に設定", action = RemoteAction.OrderedPlayback },
-            new GestureBinding { gesture = "←↓←", label = "シャッフル再生に設定", action = RemoteAction.ShufflePlayback },
+            new GestureBinding { gesture = "←↓↑", label = "1動画リピート／順送り再生", action = RemoteAction.ToggleRepeatOne },
+            new GestureBinding { gesture = "←↓←", label = "シャッフル／順送り再生", action = RemoteAction.ToggleShuffle },
             new GestureBinding { gesture = "↑←↓", label = "現在の動画を初めから再生", action = RemoteAction.Restart },
             new GestureBinding { gesture = "↑→↓", label = "呼び出し ON/OFF", action = RemoteAction.SummonToggle },
             new GestureBinding { gesture = "↓←↑", label = "登録オブジェクトを呼び出す", action = RemoteAction.SummonTablet }
